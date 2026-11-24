@@ -30,6 +30,19 @@ export function isContractOrFreelance(text: string): boolean {
 }
 
 /**
+ * Escapes characters for Telegram and general HTML formatting.
+ */
+export function escapeHtml(text?: string | null): string {
+  if (!text) return '';
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
  * Extracts numeric budget or compensation upper-bound from a string, or null if none.
  * Handles single amounts, k multipliers ($120k -> 120000), ranges ($50 - $80 -> 80),
  * and various currency prefixes/suffixes.

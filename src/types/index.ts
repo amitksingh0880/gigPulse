@@ -99,4 +99,12 @@ export interface EvaluationResult {
   passedFilter: boolean;
 }
 
-export type { LLMConfig };
+export type ExecutionBridgeCallback = (
+  opp: OpportunityWithEval
+) => Promise<{ success: boolean; message?: string } | void>;
+
+export interface ExecutionBridge {
+  apply: ExecutionBridgeCallback;
+}
+
+export type { LLMConfig, AppConfig } from '../config/schema.js';

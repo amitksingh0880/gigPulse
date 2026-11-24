@@ -136,11 +136,11 @@
   - `sendOpportunityAlert(opp: Opportunity, evalResult: EvaluationResult): Promise<void>`
   - `sendMorningDigest(opps: Array<{ opp: Opportunity, evalResult: EvaluationResult }>): Promise<void>`
 
-- [ ] **Step 1: Write the failing test for Telegram alert formatting and actions**
-- [ ] **Step 2: Run test to verify it fails**
-- [ ] **Step 3: Implement `TelegramBotService` using `grammY`**
-- [ ] **Step 4: Run test to verify it passes**
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Write the failing test for Telegram alert formatting and actions**
+- [x] **Step 2: Run test to verify it fails**
+- [x] **Step 3: Implement `TelegramBotService` using `grammY`**
+- [x] **Step 4: Run test to verify it passes**
+- [x] **Step 5: Commit**
 
 ---
 

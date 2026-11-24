@@ -107,4 +107,4 @@ export interface ExecutionBridge {
   apply: ExecutionBridgeCallback;
 }
 
-export type { LLMConfig, AppConfig } from '../config/schema.js';
+export type { LLMConfig, AppConfig, SMTPConfig } from '../config/schema.js';

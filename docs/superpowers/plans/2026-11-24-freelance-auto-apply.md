@@ -157,11 +157,11 @@
   - `sendDirectEmail(to: string, subject: string, body: string): Promise<boolean>`
   - `launchBrowserAssisted(url: string, proposalText: string): Promise<{ url: string, clipboardPrepared: boolean }>`
 
-- [ ] **Step 1: Write the failing test for Execution Bridge**
-- [ ] **Step 2: Run test to verify it fails**
-- [ ] **Step 3: Implement `nodemailer` SMTP client and browser launcher**
-- [ ] **Step 4: Run test to verify it passes**
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Write the failing test for Execution Bridge**
+- [x] **Step 2: Run test to verify it fails**
+- [x] **Step 3: Implement `nodemailer` SMTP client and browser launcher**
+- [x] **Step 4: Run test to verify it passes**
+- [x] **Step 5: Commit**
 
 ---
 

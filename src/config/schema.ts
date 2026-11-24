@@ -47,6 +47,8 @@ export const SMTPConfigSchema = z.object({
   from: z.string().min(1, 'smtp.from is required'),
 });
 
+export type SMTPConfig = z.infer<typeof SMTPConfigSchema>;
+
 export const ConfigSchema = z.preprocess(
   (val) => normalizeKeys(val),
   z.object({

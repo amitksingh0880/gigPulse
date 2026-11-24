@@ -91,11 +91,11 @@
   - `registerAdapter(adapter: SourceAdapter): void`
   - `pollAll(): Promise<Opportunity[]>`
 
-- [ ] **Step 1: Write the failing test for Ingestion Poller and Adapters**
-- [ ] **Step 2: Run test to verify it fails**
-- [ ] **Step 3: Implement `RemoteOKAdapter`, `WeWorkRemotelyAdapter`, and `HackerNewsAdapter`, plus `PollerEngine`**
-- [ ] **Step 4: Run test to verify it passes**
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Write the failing test for Ingestion Poller and Adapters**
+- [x] **Step 2: Run test to verify it fails**
+- [x] **Step 3: Implement `RemoteOKAdapter`, `WeWorkRemotelyAdapter`, and `HackerNewsAdapter`, plus `PollerEngine`**
+- [x] **Step 4: Run test to verify it passes**
+- [x] **Step 5: Commit**
 
 ---
 
@@ -165,16 +165,19 @@
 
 ---
 
-### Task 7: Local Web UI & Dedicated Excel-Style Data Grid
+### Task 7: Next.js Web UI & Dedicated Excel-Style Data Grid
 
 **Files:**
-- Create: `src/server/app.ts`
-- Create: `src/server/routes.ts`
-- Create: `web/index.html`
-- Create: `web/src/App.tsx`
-- Create: `web/src/components/ExcelDataGrid.tsx`
-- Create: `web/src/components/ProfileEditor.tsx`
-- Test: `tests/api.test.ts`
+- Create: `web/package.json` (Next.js 14/15, React 19/18, Tailwind CSS, Lucide icons, Shadcn UI)
+- Create: `web/src/app/page.tsx` (Dashboard overview & live feed)
+- Create: `web/src/app/excel/page.tsx` (Dedicated Excel-Style Data Grid View)
+- Create: `web/src/app/profile/page.tsx` (Profile & Portfolio Editor)
+- Create: `web/src/app/api/opportunities/route.ts` (Next.js API Route connecting to DatabaseService)
+- Create: `web/src/app/api/opportunities/[id]/status/route.ts`
+- Create: `web/src/app/api/export/excel/route.ts` (1-Click CSV/Excel export)
+- Create: `web/src/components/ExcelDataGrid.tsx` (Shadcn Table, sorting, filtering, status dropdowns, proposal drawer)
+- Test: `tests/api.test.ts` (Testing Next.js API handlers / database bridge with 100% Vitest coverage)
+
 
 **Interfaces:**
 - Consumes: `DatabaseService`

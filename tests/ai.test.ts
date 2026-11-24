@@ -640,6 +640,34 @@ describe('AI Qualification, Scam Filter & Contextual Synthesizer (Task 4)', () =
       );
     });
 
+    it('throws descriptive error when LLM response is null or non-object JSON', async () => {
+      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
+
+      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
+        choices: [{ message: { content: 'null' } }],
+      });
+
+      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
+        'Invalid JSON format: expected a non-null object'
+      );
+
+      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
+        choices: [{ message: { content: '[]' } }],
+      });
+
+      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
+        'Invalid JSON format: expected a non-null object'
+      );
+
+      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
+        choices: [{ message: { content: '"string-only"' } }],
+      });
+
+      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
+        'Invalid JSON format: expected a non-null object'
+      );
+    });
+
     it('throws error when LLM response content is empty', async () => {
       const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
 

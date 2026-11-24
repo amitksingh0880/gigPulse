@@ -187,19 +187,25 @@ export class AIEvaluator {
       content = content.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
     }
 
-    let parsed: any;
+    let parsed: unknown;
     try {
       parsed = JSON.parse(content);
     } catch (err: unknown) {
       throw new Error(`Failed to parse AI response as JSON: ${(err as Error).message}. Raw content: ${rawContent}`);
     }
 
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid JSON format: expected a non-null object');
+    }
+
+    const record = parsed as Record<string, unknown>;
+
     return {
-      score: typeof parsed.score === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.score))) : 0,
-      fitReason: typeof parsed.fitReason === 'string' ? parsed.fitReason : '',
-      proposal: typeof parsed.proposal === 'string' ? parsed.proposal : '',
-      screeningAnswers: parsed.screeningAnswers && typeof parsed.screeningAnswers === 'object'
-        ? parsed.screeningAnswers
+      score: typeof record.score === 'number' ? Math.max(0, Math.min(100, Math.round(record.score))) : 0,
+      fitReason: typeof record.fitReason === 'string' ? record.fitReason : '',
+      proposal: typeof record.proposal === 'string' ? record.proposal : '',
+      screeningAnswers: record.screeningAnswers && typeof record.screeningAnswers === 'object'
+        ? (record.screeningAnswers as Record<string, string>)
         : undefined,
     };
   }

@@ -28,3 +28,45 @@ export function extractSalary(text: string): string | null {
 export function isContractOrFreelance(text: string): boolean {
   return CONTRACT_OR_FREELANCE_REGEX.test(text);
 }
+
+/**
+ * Extracts numeric budget or compensation upper-bound from a string, or null if none.
+ * Handles single amounts, k multipliers ($120k -> 120000), ranges ($50 - $80 -> 80),
+ * and various currency prefixes/suffixes.
+ */
+export function extractNumericBudget(text: string): number | null {
+  if (!text || typeof text !== 'string') return null;
+
+  const hasCurrencyIndicator = /[\$€£]|usd|eur|gbp|\/hr|\/yr|fixed|budget|rate|salary|compensation/i.test(text);
+  if (!hasCurrencyIndicator) {
+    return null;
+  }
+
+  const matches = text.matchAll(/(?:[\$€£]|USD\s*)?(\d{1,3}(?:,\d{3})*|\d+)(?:\.\d+)?\s*([kK])?(?:\s*(?:USD|EUR|GBP))?/gi);
+  let maxVal: number | null = null;
+
+  for (const match of matches) {
+    const rawDigits = match[1].replace(/,/g, '');
+    const num = parseFloat(rawDigits);
+    if (!isNaN(num) && num > 0) {
+      const isK = Boolean(match[2]);
+      const value = isK ? num * 1000 : num;
+      const matchIndex = match.index ?? 0;
+      const preceding = text.substring(Math.max(0, matchIndex - 8), matchIndex);
+      const following = text.substring(matchIndex + match[0].length, Math.min(text.length, matchIndex + match[0].length + 8));
+      const hasDirectContext =
+        /[\$€£]|usd|eur|gbp/i.test(match[0]) ||
+        /[\$€£]|usd|budget|rate/i.test(preceding) ||
+        /([kK]|\/hr|\/yr|fixed|usd|eur|gbp)/i.test(following) ||
+        isK;
+
+      if (hasDirectContext) {
+        if (maxVal === null || value > maxVal) {
+          maxVal = value;
+        }
+      }
+    }
+  }
+
+  return maxVal;
+}

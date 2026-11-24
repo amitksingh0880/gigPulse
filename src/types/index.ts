@@ -1,3 +1,5 @@
+import type { LLMConfig } from '../config/schema.js';
+
 export type TrackType = 'freelance' | 'job';
 
 export type ApplyMethod = 'direct_email' | 'web_form' | 'marketplace_bid';
@@ -81,3 +83,20 @@ export interface OpportunityWithEval extends Opportunity {
   screeningAnswersJson?: string | null;
   notes?: string | null;
 }
+
+export interface EvaluationResponse {
+  score: number;
+  fitReason: string;
+  proposal: string;
+  screeningAnswers?: Record<string, string>;
+}
+
+export interface EvaluationResult {
+  score: number;
+  fitReason: string;
+  proposal: string;
+  screeningAnswers?: Record<string, string>;
+  passedFilter: boolean;
+}
+
+export type { LLMConfig };

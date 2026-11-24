@@ -13,12 +13,12 @@ function normalizeKeys(obj: any): any {
   return result;
 }
 
-const TelegramConfigSchema = z.object({
+export const TelegramConfigSchema = z.object({
   botToken: z.string().min(1, 'telegram.botToken is required'),
   chatId: z.string().min(1, 'telegram.chatId is required'),
 });
 
-const LLMConfigSchema = z.object({
+export const LLMConfigSchema = z.object({
   provider: z.string().default('custom'),
   baseUrl: z.string().min(1, 'llm.baseUrl is required').default('https://generativelanguage.googleapis.com/v1beta/openai/'),
   apiKey: z.string().min(1, 'llm.apiKey is required'),
@@ -26,18 +26,20 @@ const LLMConfigSchema = z.object({
   temperature: z.number().min(0).max(2).default(0.3),
 });
 
-const QuietHoursConfigSchema = z.object({
+export type LLMConfig = z.infer<typeof LLMConfigSchema>;
+
+export const QuietHoursConfigSchema = z.object({
   enabled: z.boolean().default(false),
   start: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Invalid quietHours.start format (HH:mm)').default('23:00'),
   end: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Invalid quietHours.end format (HH:mm)').default('07:00'),
 });
 
-const FilteringConfigSchema = z.object({
+export const FilteringConfigSchema = z.object({
   minBudget: z.number().nonnegative().default(100),
   bannedKeywords: z.array(z.string()).default([]),
 });
 
-const SMTPConfigSchema = z.object({
+export const SMTPConfigSchema = z.object({
   host: z.string().min(1, 'smtp.host is required'),
   port: z.number().int().positive('smtp.port must be positive'),
   user: z.string().min(1, 'smtp.user is required'),

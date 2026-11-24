@@ -1,0 +1,47 @@
+{
+  "skills": [
+    "TypeScript",
+    "Node.js",
+    "Python",
+    "React",
+    "Next.js",
+    "PostgreSQL",
+    "Docker",
+    "AWS",
+    "TailwindCSS",
+    "GraphQL"
+  ],
+  "resumeSummary": "Senior Full-Stack & Distributed Systems Engineer with 8+ years of experience designing and scaling fault-tolerant web applications, real-time event pipelines, and high-throughput microservices. Proven track record leading engineering teams, architecting cloud infrastructure on AWS, and delivering mission-critical SaaS platforms with 99.99% uptime.",
+  "projects": [
+    {
+      "title": "GigPulse Autonomous Discovery & Dispatch Engine",
+      "description": "Multi-source opportunity aggregation engine with automated AI qualification, scam filtering, and 1-click dispatch workflows for freelance and employment opportunities.",
+      "techStack": ["TypeScript", "Node.js", "OpenAI", "SQLite", "Vitest", "Docker"],
+      "github": "https://github.com/example/gigpulse",
+      "url": "https://gigpulse.dev"
+    },
+    {
+      "title": "CloudScale Real-Time Telemetry Platform",
+      "description": "High-throughput telemetry ingestion and observability platform streaming 50,000 metrics/sec with sub-second dashboard visualization and automated anomaly alerts.",
+      "techStack": ["Go", "React", "Kafka", "ClickHouse", "Kubernetes", "TailwindCSS"],
+      "github": "https://github.com/example/cloudscale-telemetry",
+      "url": "https://telemetry.example.com"
+    },
+    {
+      "title": "EventStream Async Task Broker",
+      "description": "Lightweight, distributed background job processing engine with reliable retries, rate-limiting, and dead-letter queues built on Redis and TypeScript.",
+      "techStack": ["TypeScript", "Node.js", "Redis", "BullMQ"],
+      "github": "https://github.com/example/eventstream-broker"
+    }
+  ],
+  "preferredTech": [
+    "TypeScript",
+    "Node.js",
+    "React",
+    "Next.js",
+    "PostgreSQL",
+    "Docker"
+  ],
+  "minBudget": 500,
+  "targetCompensation": "$140,000+/yr or $85/hr"
+}

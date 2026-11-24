@@ -113,11 +113,11 @@
 - Produces: `AIEvaluator` class:
   - `evaluateOpportunity(opp: Opportunity, profile: UserProfile): Promise<EvaluationResult>`
 
-- [ ] **Step 1: Write the failing test for AI Evaluator and scam filtering**
-- [ ] **Step 2: Run test to verify it fails**
-- [ ] **Step 3: Implement `AIEvaluator` using OpenAI SDK with pluggable `baseURL` and `apiKey`**
-- [ ] **Step 4: Run test to verify it passes**
-- [ ] **Step 5: Commit**
+- [x] **Step 1: Write the failing test for AI Evaluator and scam filtering**
+- [x] **Step 2: Run test to verify it fails**
+- [x] **Step 3: Implement `AIEvaluator` using OpenAI SDK with pluggable `baseURL` and `apiKey`**
+- [x] **Step 4: Run test to verify it passes**
+- [x] **Step 5: Commit**
 
 ---
 

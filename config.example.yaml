@@ -1,0 +1,32 @@
+# GigPulse Configuration Example
+
+telegram:
+  botToken: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
+  chatId: "123456789"
+
+llm:
+  provider: "gemini" # gemini | openai | groq | ollama | custom
+  baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/"
+  apiKey: "${LLM_API_KEY}"
+  model: "gemini-2.0-flash"
+  temperature: 0.3
+
+quietHours:
+  enabled: true
+  start: "23:00"
+  end: "07:00"
+
+filtering:
+  minBudget: 100
+  bannedKeywords:
+    - "unpaid"
+    - "equity only"
+    - "rev share"
+    - "commission only"
+
+smtp:
+  host: "smtp.gmail.com"
+  port: 587
+  user: "your-email@gmail.com"
+  pass: "${SMTP_PASS}"
+  from: "GigPulse Alerts <your-email@gmail.com>"

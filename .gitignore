@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+config.yaml
+*.db
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+.DS_Store
+Thumbs.db

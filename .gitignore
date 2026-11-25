@@ -1,6 +1,9 @@
 node_modules/
 dist/
 coverage/
+.next/
+web/.next/
+*.tsbuildinfo
 .env
 config.yaml
 *.db

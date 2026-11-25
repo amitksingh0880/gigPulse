@@ -215,6 +215,11 @@ export class DatabaseService {
       conditions.push('e.status = ?');
       params.push(filter.status);
     }
+    if (filter?.search) {
+      conditions.push('(o.title LIKE ? OR o.company LIKE ? OR o.description LIKE ?)');
+      const searchParam = `%${filter.search}%`;
+      params.push(searchParam, searchParam, searchParam);
+    }
 
     if (conditions.length > 0) {
       query += ` WHERE ${conditions.join(' AND ')}`;

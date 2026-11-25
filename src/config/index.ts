@@ -49,4 +49,4 @@ export function loadConfig(filePath?: string): AppConfig {
   return loadConfigFromObject(parsed);
 }
 
-export { ConfigSchema, AppConfig };
+export { ConfigSchema, type AppConfig };

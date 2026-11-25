@@ -6,6 +6,50 @@ export const EMAIL_REGEX = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i;
 export const SALARY_REGEX = /(\$[\d,]+[kK]?\s*-\s*\$[\d,]+[kK]?|\$[\d,]+[kK]?(\/yr|\/hr)?|\€[\d,]+[kK]?|\£[\d,]+[kK]?)/i;
 export const CONTRACT_OR_FREELANCE_REGEX = /contract|freelance|contractor|part-time|consultant/i;
 
+export const VALID_EVALUATION_STATUSES = [
+  'DISCOVERED',
+  'ALERTED',
+  'APPLIED',
+  'INTERVIEWING',
+  'WON',
+  'CLOSED',
+  'HELD',
+] as const;
+
+export const CSV_EXPORT_HEADERS = [
+  'Title',
+  'Platform',
+  'Track',
+  'Company',
+  'ApplyMethod',
+  'Compensation',
+  'Status',
+  'Score',
+  'FitReason',
+  'Url',
+  'PostedAt',
+  'CreatedAt',
+  'UpdatedAt',
+  'ProposalText',
+  'Notes',
+] as const;
+
+/**
+ * Escapes a single CSV cell value according to RFC 4180 rules:
+ * - Wrap with double quotes if contains commas, double quotes, newlines, or carriage returns.
+ * - Double quotes inside are escaped by doubling them ("").
+ */
+export function escapeCsvField(value?: string | number | null): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const str = String(value);
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 /**
  * Extracts the first email address found in the given text, or null if none.
  */

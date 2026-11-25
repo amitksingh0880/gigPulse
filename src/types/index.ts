@@ -70,6 +70,7 @@ export interface OpportunityFilter {
   track?: TrackType | string;
   status?: EvaluationStatus | string;
   platform?: string;
+  search?: string;
   limit?: number;
   offset?: number;
 }

@@ -6,6 +6,14 @@ import { DatabaseService } from '../db/database.js';
 
 export class PollerEngine {
   private adapters: SourceAdapter[] = [];
+  private lastPolledCount: number = 0;
+
+  /**
+   * Returns the count of raw opportunities returned across all adapters in the last poll.
+   */
+  getLastPolledCount(): number {
+    return this.lastPolledCount;
+  }
 
   /**
    * Registers a source adapter with the poller engine.
@@ -28,11 +36,13 @@ export class PollerEngine {
    */
   async pollAll(db?: DatabaseService): Promise<Opportunity[]> {
     const results: Opportunity[] = [];
+    this.lastPolledCount = 0;
 
     for (const adapter of this.adapters) {
       try {
         const opps = await adapter.poll();
         if (Array.isArray(opps)) {
+          this.lastPolledCount += opps.length;
           for (const opp of opps) {
             if (db) {
               const seen = db.isOpportunitySeen(opp.sourceId, opp.platform);

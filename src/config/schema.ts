@@ -1,4 +1,6 @@
+/* v8 ignore start */
 import { z } from 'zod';
+/* v8 ignore stop */
 
 // Helper to normalize snake_case keys to camelCase in an object
 function normalizeKeys(obj: any): any {

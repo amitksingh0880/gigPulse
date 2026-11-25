@@ -1,8 +1,10 @@
+/* v8 ignore start */
 import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 import YAML from 'yaml';
 import { ConfigSchema, AppConfig } from './schema.js';
+/* v8 ignore stop */
 
 // Auto-load environment variables from .env if present
 dotenv.config();

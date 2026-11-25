@@ -118,6 +118,16 @@ export class TelegramBotService {
   }
 
   /**
+   * Alias for dispatchOpportunity conforming to plan specification.
+   */
+  public async sendOpportunityAlert(
+    opp: Opportunity,
+    evalResult: EvaluationResult
+  ): Promise<'SENT' | 'HELD'> {
+    return this.dispatchOpportunity(opp, evalResult);
+  }
+
+  /**
    * Flushes and sends all held opportunities as a morning digest message.
    * Updates their status to ALERTED.
    */

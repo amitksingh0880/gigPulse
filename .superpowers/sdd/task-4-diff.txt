@@ -1,0 +1,1505 @@
+﻿commit f5a87db70cfad37a8f7bd1578d46b45035b1cde4
+Author: amit.singh <amit.singh@eicoretech.com>
+Date:   Tue Nov 24 21:05:58 2026 +0530
+
+    feat(ai): implement AI qualification, scam filtering, and grounded proposal synthesizer (Task 4)
+
+diff --git a/docs/superpowers/plans/2026-11-24-freelance-auto-apply.md b/docs/superpowers/plans/2026-11-24-freelance-auto-apply.md
+index 68d1be5..3d73163 100644
+--- a/docs/superpowers/plans/2026-11-24-freelance-auto-apply.md
++++ b/docs/superpowers/plans/2026-11-24-freelance-auto-apply.md
+@@ -113,11 +113,11 @@
+ - Produces: `AIEvaluator` class:
+   - `evaluateOpportunity(opp: Opportunity, profile: UserProfile): Promise<EvaluationResult>`
+ 
+-- [ ] **Step 1: Write the failing test for AI Evaluator and scam filtering**
+-- [ ] **Step 2: Run test to verify it fails**
+-- [ ] **Step 3: Implement `AIEvaluator` using OpenAI SDK with pluggable `baseURL` and `apiKey`**
+-- [ ] **Step 4: Run test to verify it passes**
+-- [ ] **Step 5: Commit**
++- [x] **Step 1: Write the failing test for AI Evaluator and scam filtering**
++- [x] **Step 2: Run test to verify it fails**
++- [x] **Step 3: Implement `AIEvaluator` using OpenAI SDK with pluggable `baseURL` and `apiKey`**
++- [x] **Step 4: Run test to verify it passes**
++- [x] **Step 5: Commit**
+ 
+ ---
+ 
+diff --git a/package-lock.json b/package-lock.json
+index 98d7b4a..ded4456 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,6 +10,7 @@
+       "dependencies": {
+         "better-sqlite3": "^11.8.1",
+         "dotenv": "^16.4.7",
++        "openai": "^7.63.0",
+         "rss-parser": "^3.13.0",
+         "yaml": "^2.7.0",
+         "zod": "^3.24.1"
+@@ -1845,6 +1846,46 @@
+         "wrappy": "1"
+       }
+     },
++    "node_modules/openai": {
++      "version": "7.63.0",
++      "resolved": "https://registry.npmjs.org/openai/-/openai-7.63.0.tgz",
++      "integrity": "sha512-bTRCHcdcYHu9k+2+jjPuzWTNaCORLBCNLrYkTFGmotQIec2D/lIWWMZ6uc9AIazc0MA4lYw62xpdcjUMjt98xg==",
++      "engines": {
++        "node": ">=22.0.0"
++      },
++      "peerDependencies": {
++        "@aws-sdk/credential-provider-node": ">=3.972.0 <4",
++        "@smithy/hash-node": ">=4.3.0 <5",
++        "@smithy/signature-v4": ">=5.4.0 <6",
++        "google-auth-library": ">=9.15.1 <12",
++        "undici": ">=5 <9",
++        "ws": "^8.21.0",
++        "zod": "^3.25 || ^4.0"
++      },
++      "peerDependenciesMeta": {
++        "@aws-sdk/credential-provider-node": {
++          "optional": true
++        },
++        "@smithy/hash-node": {
++          "optional": true
++        },
++        "@smithy/signature-v4": {
++          "optional": true
++        },
++        "google-auth-library": {
++          "optional": true
++        },
++        "undici": {
++          "optional": true
++        },
++        "ws": {
++          "optional": true
++        },
++        "zod": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/package-json-from-dist": {
+       "version": "1.0.1",
+       "resolved": "https://registry.npmjs.org/package-json-from-dist/-/package-json-from-dist-1.0.1.tgz",
+diff --git a/package.json b/package.json
+index a7c7f32..c418ea1 100644
+--- a/package.json
++++ b/package.json
+@@ -13,6 +13,7 @@
+   "dependencies": {
+     "better-sqlite3": "^11.8.1",
+     "dotenv": "^16.4.7",
++    "openai": "^7.63.0",
+     "rss-parser": "^3.13.0",
+     "yaml": "^2.7.0",
+     "zod": "^3.24.1"
+diff --git a/profile.example.json b/profile.example.json
+new file mode 100644
+index 0000000..b984c64
+--- /dev/null
++++ b/profile.example.json
+@@ -0,0 +1,47 @@
++{
++  "skills": [
++    "TypeScript",
++    "Node.js",
++    "Python",
++    "React",
++    "Next.js",
++    "PostgreSQL",
++    "Docker",
++    "AWS",
++    "TailwindCSS",
++    "GraphQL"
++  ],
++  "resumeSummary": "Senior Full-Stack & Distributed Systems Engineer with 8+ years of experience designing and scaling fault-tolerant web applications, real-time event pipelines, and high-throughput microservices. Proven track record leading engineering teams, architecting cloud infrastructure on AWS, and delivering mission-critical SaaS platforms with 99.99% uptime.",
++  "projects": [
++    {
++      "title": "GigPulse Autonomous Discovery & Dispatch Engine",
++      "description": "Multi-source opportunity aggregation engine with automated AI qualification, scam filtering, and 1-click dispatch workflows for freelance and employment opportunities.",
++      "techStack": ["TypeScript", "Node.js", "OpenAI", "SQLite", "Vitest", "Docker"],
++      "github": "https://github.com/example/gigpulse",
++      "url": "https://gigpulse.dev"
++    },
++    {
++      "title": "CloudScale Real-Time Telemetry Platform",
++      "description": "High-throughput telemetry ingestion and observability platform streaming 50,000 metrics/sec with sub-second dashboard visualization and automated anomaly alerts.",
++      "techStack": ["Go", "React", "Kafka", "ClickHouse", "Kubernetes", "TailwindCSS"],
++      "github": "https://github.com/example/cloudscale-telemetry",
++      "url": "https://telemetry.example.com"
++    },
++    {
++      "title": "EventStream Async Task Broker",
++      "description": "Lightweight, distributed background job processing engine with reliable retries, rate-limiting, and dead-letter queues built on Redis and TypeScript.",
++      "techStack": ["TypeScript", "Node.js", "Redis", "BullMQ"],
++      "github": "https://github.com/example/eventstream-broker"
++    }
++  ],
++  "preferredTech": [
++    "TypeScript",
++    "Node.js",
++    "React",
++    "Next.js",
++    "PostgreSQL",
++    "Docker"
++  ],
++  "minBudget": 500,
++  "targetCompensation": "$140,000+/yr or $85/hr"
++}
+diff --git a/src/ai/client.ts b/src/ai/client.ts
+new file mode 100644
+index 0000000..ab6dbd5
+--- /dev/null
++++ b/src/ai/client.ts
+@@ -0,0 +1,17 @@
++/* v8 ignore start */
++import OpenAI from 'openai';
++import type { LLMConfig } from '../config/schema.js';
++/* v8 ignore stop */
++
++/**
++ * Factory function creating an OpenAI client instance configured with baseUrl, apiKey,
++ * and optional custom headers. Enables seamless interoperability with any OpenAI-compatible
++ * endpoint (Google Gemini, Groq, OpenAI, Ollama, etc.).
++ */
++export function createAIClient(config: LLMConfig, customHeaders?: Record<string, string>): OpenAI {
++  return new OpenAI({
++    baseURL: config.baseUrl,
++    apiKey: config.apiKey,
++    defaultHeaders: customHeaders,
++  });
++}
+diff --git a/src/ai/evaluator.ts b/src/ai/evaluator.ts
+new file mode 100644
+index 0000000..a12fc40
+--- /dev/null
++++ b/src/ai/evaluator.ts
+@@ -0,0 +1,208 @@
++/* v8 ignore start */
++import OpenAI from 'openai';
++import type { AppConfig } from '../config/schema.js';
++import type { Opportunity, UserProfile, EvaluationResult, EvaluationResponse } from '../types/index.js';
++/* v8 ignore stop */
++import { createAIClient } from './client.js';
++import { getSystemPrompt, buildUserPrompt } from './prompts.js';
++import { extractNumericBudget } from '../utils/registry.js';
++
++export interface EvaluatorOptions {
++  retryDelayMs?: number;
++  maxRetries?: number;
++}
++
++export class AIEvaluator {
++  private config: AppConfig;
++  private client: OpenAI;
++  private retryDelayMs: number;
++  private maxRetries: number;
++
++  constructor(config: AppConfig, client?: OpenAI, options?: EvaluatorOptions) {
++    this.config = config;
++    this.client = client ?? createAIClient(config.llm);
++    this.retryDelayMs = options?.retryDelayMs ?? 1000;
++    this.maxRetries = options?.maxRetries ?? 3;
++  }
++
++  /**
++   * Evaluates an opportunity against the candidate profile.
++   * Performs fast local rule pre-check first, and if passed, calls the LLM with retry.
++   */
++  async evaluate(opportunity: Opportunity, profile: UserProfile): Promise<EvaluationResult> {
++    // 1. Fast local rule pre-check (banned keywords & minBudget)
++    const ruleRejection = this.checkPreFilterRules(opportunity);
++    if (ruleRejection) {
++      return ruleRejection;
++    }
++
++    // 2. Call LLM with exponential backoff on transient errors
++    const systemPrompt = getSystemPrompt(opportunity.track);
++    const userPrompt = buildUserPrompt(opportunity, profile);
++
++    const completion = await this.callWithRetry(systemPrompt, userPrompt);
++    const parsed = this.parseResponse(completion);
++
++    return {
++      score: parsed.score,
++      fitReason: parsed.fitReason,
++      proposal: parsed.proposal,
++      screeningAnswers: parsed.screeningAnswers,
++      passedFilter: parsed.score >= 70,
++    };
++  }
++
++  /**
++   * Alias for evaluate method to conform to plan interface specification.
++   */
++  async evaluateOpportunity(opp: Opportunity, profile: UserProfile): Promise<EvaluationResult> {
++    return this.evaluate(opp, profile);
++  }
++
++  /**
++   * Fast rule pre-filter:
++   * - Banned keywords check (case-insensitive)
++   * - Minimum budget check
++   */
++  private checkPreFilterRules(opportunity: Opportunity): EvaluationResult | null {
++    // A. Banned keywords
++    const banned = this.config.filtering.bannedKeywords;
++    if (banned && banned.length > 0) {
++      const haystack = [opportunity.title, opportunity.description, opportunity.compensation]
++        .filter(Boolean)
++        .join(' ')
++        .toLowerCase();
++
++      for (const keyword of banned) {
++        const trimmed = keyword.trim();
++        if (trimmed && haystack.includes(trimmed.toLowerCase())) {
++          return {
++            score: 0,
++            fitReason: `Rejected by keyword/budget rule: Contains banned keyword "${trimmed}"`,
++            proposal: '',
++            passedFilter: false,
++          };
++        }
++      }
++    }
++
++    // B. Minimum budget check
++    const minBudget = this.config.filtering.minBudget;
++    if (minBudget > 0) {
++      const budget = this.extractOpportunityBudget(opportunity);
++      if (budget !== null && budget < minBudget) {
++        return {
++          score: 0,
++          fitReason: `Rejected by keyword/budget rule: Budget ($${budget}) is below minimum threshold ($${minBudget})`,
++          proposal: '',
++          passedFilter: false,
++        };
++      }
++    }
++
++    return null;
++  }
++
++  /**
++   * Extracts numeric budget from opportunity metadata or compensation string.
++   */
++  private extractOpportunityBudget(opportunity: Opportunity): number | null {
++    if (opportunity.metadata?.budget !== undefined && opportunity.metadata.budget !== null) {
++      if (typeof opportunity.metadata.budget === 'number') {
++        return opportunity.metadata.budget;
++      }
++      if (typeof opportunity.metadata.budget === 'string') {
++        const parsed = extractNumericBudget(opportunity.metadata.budget);
++        if (parsed !== null) return parsed;
++      }
++    }
++
++    if (opportunity.compensation) {
++      return extractNumericBudget(opportunity.compensation);
++    }
++
++    return null;
++  }
++
++  /**
++   * Calls OpenAI chat completions API with exponential backoff on transient errors.
++   */
++  private async callWithRetry(systemPrompt: string, userPrompt: string): Promise<string> {
++    let attempt = 0;
++
++    while (true) {
++      try {
++        const response = await this.client.chat.completions.create({
++          model: this.config.llm.model,
++          temperature: this.config.llm.temperature,
++          response_format: { type: 'json_object' },
++          messages: [
++            { role: 'system', content: systemPrompt },
++            { role: 'user', content: userPrompt },
++          ],
++        });
++
++        const content = response.choices?.[0]?.message?.content;
++        if (!content) {
++          throw new Error('Empty completion content returned by AI');
++        }
++
++        return content;
++      } catch (err: unknown) {
++        attempt++;
++        const isTransient = this.isTransientError(err);
++
++        if (!isTransient || attempt > this.maxRetries) {
++          throw err;
++        }
++
++        const delay = this.retryDelayMs * Math.pow(2, attempt - 1);
++        await new Promise((resolve) => setTimeout(resolve, delay));
++      }
++    }
++  }
++
++  /**
++   * Determines whether an error is transient (429, 5xx, or network reset).
++   */
++  private isTransientError(err: unknown): boolean {
++    if (!err || typeof err !== 'object') return false;
++
++    const error = err as { status?: number; code?: string; message?: string };
++
++    if (error.status === 429) return true;
++    if (typeof error.status === 'number' && error.status >= 500 && error.status < 600) return true;
++    if (error.code && ['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED'].includes(error.code)) return true;
++    if (error.message && /rate limit|429|500|502|503|504/i.test(error.message)) return true;
++
++    return false;
++  }
++
++  /**
++   * Parses JSON completion content into EvaluationResponse.
++   */
++  private parseResponse(rawContent: string): EvaluationResponse {
++    let content = rawContent.trim();
++    if (content.startsWith('```')) {
++      content = content.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
++    }
++
++    let parsed: any;
++    try {
++      parsed = JSON.parse(content);
++    } catch (err: unknown) {
++      throw new Error(`Failed to parse AI response as JSON: ${(err as Error).message}. Raw content: ${rawContent}`);
++    }
++
++    return {
++      score: typeof parsed.score === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.score))) : 0,
++      fitReason: typeof parsed.fitReason === 'string' ? parsed.fitReason : '',
++      proposal: typeof parsed.proposal === 'string' ? parsed.proposal : '',
++      screeningAnswers: parsed.screeningAnswers && typeof parsed.screeningAnswers === 'object'
++        ? parsed.screeningAnswers
++        : undefined,
++    };
++  }
++}
++
++export type { EvaluationResult };
+diff --git a/src/ai/prompts.ts b/src/ai/prompts.ts
+new file mode 100644
+index 0000000..c5aacd3
+--- /dev/null
++++ b/src/ai/prompts.ts
+@@ -0,0 +1,142 @@
++/* v8 ignore start */
++import type { TrackType, Opportunity, UserProfile, EvaluationResponse } from '../types/index.js';
++/* v8 ignore stop */
++
++export const EVALUATION_RESPONSE_SCHEMA = {
++  type: 'object',
++  properties: {
++    score: {
++      type: 'number',
++      description: 'Match qualification score between 0 and 100 based on scope and technical alignment',
++    },
++    fitReason: {
++      type: 'string',
++      description: 'Concise explanation detailing candidate fit, strengths, and any potential gaps',
++    },
++    proposal: {
++      type: 'string',
++      description: 'Grounded proposal text for freelance engagements (citing milestones & relevant project with GitHub link) or tailored employment cover letter for job tracks',
++    },
++    screeningAnswers: {
++      type: 'object',
++      additionalProperties: { type: 'string' },
++      description: 'Optional key-value map answering specific screening questions posed by the client or company',
++    },
++  },
++  required: ['score', 'fitReason', 'proposal'],
++  additionalProperties: false,
++} as const;
++
++export const FREELANCE_SYSTEM_PROMPT = `You are an elite freelance engineering strategist, technical consultant, and proposal synthesizer.
++
++Your objective is to evaluate freelance projects and synthesize grounded, high-converting proposals:
++1. Core Pain Points: Diagnose the client's problem, technical friction, and underlying business goals from their project description.
++2. Technical Feasibility & Score: Assign an objective qualification score from 0 to 100 (a score >= 70 indicates a high-confidence match).
++3. Fit Justification ('fitReason'): Explain concisely why the candidate is exceptionally suited for this project or where requirements diverge.
++4. Grounded Proposal ('proposal'):
++   - Address the client's specific pain points directly without generic fluff.
++   - Outline clear, realistic milestones with timeline estimates and recommended pricing breakdown.
++   - Select and reference the single most relevant past project from candidate's profile.projects, citing its exact title and GitHub repository or live URL as tangible proof.
++5. Screening Questions: If the project asks explicit screening questions, provide concise, expert answers in 'screeningAnswers'.
++
++OUTPUT FORMAT:
++Respond STRICTLY with a valid JSON object matching this schema:
++{
++  "score": <number 0-100>,
++  "fitReason": "<concise justification>",
++  "proposal": "<structured proposal with milestones and cited past project URL>",
++  "screeningAnswers": { "<question>": "<answer>" }
++}
++Do not include markdown wrappers or any prose outside the JSON object.`;
++
++export const JOB_SYSTEM_PROMPT = `You are an elite technical career advisor, executive recruiter, and cover letter synthesizer for top software engineering job positions.
++
++Your objective is to evaluate job employment opportunities and synthesize tailored, impactful cover letters:
++1. Requirements Alignment: Evaluate how closely the candidate's skills and experience match the job role requirements.
++2. Qualification Score: Assign an objective score from 0 to 100 (a score >= 70 indicates strong alignment and high interview probability).
++3. Fit Justification ('fitReason'): Summarize candidate fit, highlighting notable synergies and technical overlap.
++4. Tailored Cover Letter ('proposal'):
++   - Synthesize a customized, compelling employment cover letter.
++   - Highlight key career achievements and architectural impact directly from candidate's profile.resumeSummary.
++   - Connect candidate capabilities to the company's tech stack, scaling challenges, and mission.
++   - Maintain a confident, professional, and authentic voice.
++5. Screening Questions: If specific screening questions are asked, answer them thoughtfully in 'screeningAnswers'.
++
++OUTPUT FORMAT:
++Respond STRICTLY with a valid JSON object matching this schema:
++{
++  "score": <number 0-100>,
++  "fitReason": "<concise justification>",
++  "proposal": "<customized cover letter>",
++  "screeningAnswers": { "<question>": "<answer>" }
++}
++Do not include markdown wrappers or any prose outside the JSON object.`;
++
++/**
++ * Returns the track-specific system prompt.
++ */
++export function getSystemPrompt(track: TrackType): string {
++  return track === 'freelance' ? FREELANCE_SYSTEM_PROMPT : JOB_SYSTEM_PROMPT;
++}
++
++/**
++ * Builds a structured user prompt incorporating opportunity details and candidate profile.
++ */
++export function buildUserPrompt(opportunity: Opportunity, profile: UserProfile): string {
++  const metadataQuestions: string[] = [];
++  if (opportunity.metadata?.screeningQuestions && Array.isArray(opportunity.metadata.screeningQuestions)) {
++    for (const q of opportunity.metadata.screeningQuestions) {
++      if (typeof q === 'string') {
++        metadataQuestions.push(q);
++      }
++    }
++  }
++
++  const projectsText = profile.projects && profile.projects.length > 0
++    ? profile.projects
++        .map(
++          (p, idx) =>
++            `[Project ${idx + 1}] ${p.title}
++  Description: ${p.description}
++  Tech Stack: ${p.techStack.join(', ')}
++  GitHub: ${p.github || 'N/A'}
++  Live URL: ${p.url || 'N/A'}`
++        )
++        .join('\n\n')
++    : 'No portfolio projects provided.';
++
++  const screeningText = metadataQuestions.length > 0
++    ? `\nScreening Questions to Answer:\n${metadataQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')}`
++    : '';
++
++  return `OPPORTUNITY SPECIFICATION:
++- Track: ${opportunity.track}
++- Title: ${opportunity.title}
++- Company: ${opportunity.company}
++- Platform: ${opportunity.platform}
++- Apply Method: ${opportunity.applyMethod}
++- Compensation/Budget: ${opportunity.compensation || 'Unspecified'}
++- Opportunity URL: ${opportunity.url}
++
++Job / Project Description:
++${opportunity.description}
++${screeningText}
++
++CANDIDATE PROFILE:
++- Core Skills: ${profile.skills.join(', ')}
++- Preferred Tech Stack: ${profile.preferredTech.join(', ')}
++- Target Compensation: ${profile.targetCompensation || 'N/A'}
++- Minimum Budget: ${profile.minBudget ? `$${profile.minBudget}` : 'N/A'}
++
++Candidate Resume Summary:
++${profile.resumeSummary}
++
++Candidate Portfolio Projects:
++${projectsText}
++
++TASK:
++Analyze this ${opportunity.track} opportunity against candidate profile.
++Return valid JSON with score (0-100), fitReason, proposal (quoting milestones and portfolio project link for freelance, or cover letter for job), and screeningAnswers if applicable.`;
++}
++
++export type { EvaluationResponse };
+diff --git a/src/config/schema.ts b/src/config/schema.ts
+index 8bdb322..7790413 100644
+--- a/src/config/schema.ts
++++ b/src/config/schema.ts
+@@ -13,12 +13,12 @@ function normalizeKeys(obj: any): any {
+   return result;
+ }
+ 
+-const TelegramConfigSchema = z.object({
++export const TelegramConfigSchema = z.object({
+   botToken: z.string().min(1, 'telegram.botToken is required'),
+   chatId: z.string().min(1, 'telegram.chatId is required'),
+ });
+ 
+-const LLMConfigSchema = z.object({
++export const LLMConfigSchema = z.object({
+   provider: z.string().default('custom'),
+   baseUrl: z.string().min(1, 'llm.baseUrl is required').default('https://generativelanguage.googleapis.com/v1beta/openai/'),
+   apiKey: z.string().min(1, 'llm.apiKey is required'),
+@@ -26,18 +26,20 @@ const LLMConfigSchema = z.object({
+   temperature: z.number().min(0).max(2).default(0.3),
+ });
+ 
+-const QuietHoursConfigSchema = z.object({
++export type LLMConfig = z.infer<typeof LLMConfigSchema>;
++
++export const QuietHoursConfigSchema = z.object({
+   enabled: z.boolean().default(false),
+   start: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Invalid quietHours.start format (HH:mm)').default('23:00'),
+   end: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Invalid quietHours.end format (HH:mm)').default('07:00'),
+ });
+ 
+-const FilteringConfigSchema = z.object({
++export const FilteringConfigSchema = z.object({
+   minBudget: z.number().nonnegative().default(100),
+   bannedKeywords: z.array(z.string()).default([]),
+ });
+ 
+-const SMTPConfigSchema = z.object({
++export const SMTPConfigSchema = z.object({
+   host: z.string().min(1, 'smtp.host is required'),
+   port: z.number().int().positive('smtp.port must be positive'),
+   user: z.string().min(1, 'smtp.user is required'),
+diff --git a/src/types/index.ts b/src/types/index.ts
+index eee4e50..a0c0327 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -1,3 +1,5 @@
++import type { LLMConfig } from '../config/schema.js';
++
+ export type TrackType = 'freelance' | 'job';
+ 
+ export type ApplyMethod = 'direct_email' | 'web_form' | 'marketplace_bid';
+@@ -81,3 +83,20 @@ export interface OpportunityWithEval extends Opportunity {
+   screeningAnswersJson?: string | null;
+   notes?: string | null;
+ }
++
++export interface EvaluationResponse {
++  score: number;
++  fitReason: string;
++  proposal: string;
++  screeningAnswers?: Record<string, string>;
++}
++
++export interface EvaluationResult {
++  score: number;
++  fitReason: string;
++  proposal: string;
++  screeningAnswers?: Record<string, string>;
++  passedFilter: boolean;
++}
++
++export type { LLMConfig };
+diff --git a/src/utils/registry.ts b/src/utils/registry.ts
+index 7b9558a..f154a5e 100644
+--- a/src/utils/registry.ts
++++ b/src/utils/registry.ts
+@@ -28,3 +28,45 @@ export function extractSalary(text: string): string | null {
+ export function isContractOrFreelance(text: string): boolean {
+   return CONTRACT_OR_FREELANCE_REGEX.test(text);
+ }
++
++/**
++ * Extracts numeric budget or compensation upper-bound from a string, or null if none.
++ * Handles single amounts, k multipliers ($120k -> 120000), ranges ($50 - $80 -> 80),
++ * and various currency prefixes/suffixes.
++ */
++export function extractNumericBudget(text: string): number | null {
++  if (!text || typeof text !== 'string') return null;
++
++  const hasCurrencyIndicator = /[\$€£]|usd|eur|gbp|\/hr|\/yr|fixed|budget|rate|salary|compensation/i.test(text);
++  if (!hasCurrencyIndicator) {
++    return null;
++  }
++
++  const matches = text.matchAll(/(?:[\$€£]|USD\s*)?(\d{1,3}(?:,\d{3})*|\d+)(?:\.\d+)?\s*([kK])?(?:\s*(?:USD|EUR|GBP))?/gi);
++  let maxVal: number | null = null;
++
++  for (const match of matches) {
++    const rawDigits = match[1].replace(/,/g, '');
++    const num = parseFloat(rawDigits);
++    if (!isNaN(num) && num > 0) {
++      const isK = Boolean(match[2]);
++      const value = isK ? num * 1000 : num;
++      const matchIndex = match.index ?? 0;
++      const preceding = text.substring(Math.max(0, matchIndex - 8), matchIndex);
++      const following = text.substring(matchIndex + match[0].length, Math.min(text.length, matchIndex + match[0].length + 8));
++      const hasDirectContext =
++        /[\$€£]|usd|eur|gbp/i.test(match[0]) ||
++        /[\$€£]|usd|budget|rate/i.test(preceding) ||
++        /([kK]|\/hr|\/yr|fixed|usd|eur|gbp)/i.test(following) ||
++        isK;
++
++      if (hasDirectContext) {
++        if (maxVal === null || value > maxVal) {
++          maxVal = value;
++        }
++      }
++    }
++  }
++
++  return maxVal;
++}
+diff --git a/tests/ai.test.ts b/tests/ai.test.ts
+new file mode 100644
+index 0000000..a30e5dc
+--- /dev/null
++++ b/tests/ai.test.ts
+@@ -0,0 +1,839 @@
++import { describe, it, expect, vi, beforeEach } from 'vitest';
++import OpenAI from 'openai';
++import { createAIClient } from '../src/ai/client.js';
++import {
++  getSystemPrompt,
++  buildUserPrompt,
++  EVALUATION_RESPONSE_SCHEMA,
++  EvaluationResponse,
++} from '../src/ai/prompts.js';
++import { AIEvaluator, EvaluationResult } from '../src/ai/evaluator.js';
++import { extractNumericBudget } from '../src/utils/registry.js';
++import { AppConfig } from '../src/config/schema.js';
++import { Opportunity, UserProfile } from '../src/types/index.js';
++
++describe('AI Qualification, Scam Filter & Contextual Synthesizer (Task 4)', () => {
++  const mockConfig: AppConfig = {
++    telegram: {
++      botToken: '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11',
++      chatId: '987654321',
++    },
++    llm: {
++      provider: 'custom',
++      baseUrl: 'https://api.openai.com/v1',
++      apiKey: 'test-api-key-123',
++      model: 'gpt-4o-mini',
++      temperature: 0.3,
++    },
++    quietHours: {
++      enabled: false,
++      start: '23:00',
++      end: '07:00',
++    },
++    filtering: {
++      minBudget: 100,
++      bannedKeywords: ['equity only', 'unpaid test', 'crypto rev-share'],
++    },
++  };
++
++  const sampleProfile: UserProfile = {
++    skills: ['TypeScript', 'Node.js', 'React', 'PostgreSQL', 'Docker'],
++    resumeSummary: 'Senior Full-Stack Engineer with 8+ years building enterprise SaaS platforms and real-time streaming engines.',
++    projects: [
++      {
++        title: 'GigPulse Engine',
++        description: 'Autonomous job and freelance discovery engine with AI qualification.',
++        techStack: ['TypeScript', 'Node.js', 'OpenAI', 'SQLite'],
++        github: 'https://github.com/example/gigpulse',
++        url: 'https://gigpulse.dev',
++      },
++      {
++        title: 'CloudScale Telemetry',
++        description: 'Distributed metrics telemetry processing 50k events/sec.',
++        techStack: ['Go', 'Kafka', 'React', 'ClickHouse'],
++        github: 'https://github.com/example/cloudscale',
++      },
++    ],
++    preferredTech: ['TypeScript', 'Node.js', 'React'],
++    minBudget: 100,
++    targetCompensation: '$120,000+/yr or $80/hr',
++  };
++
++  const sampleFreelanceOpportunity: Opportunity = {
++    id: 'opp-freelance-1',
++    sourceId: 'src-1',
++    platform: 'remoteok',
++    track: 'freelance',
++    title: 'Senior TypeScript Engineer for Next.js App',
++    company: 'Acme SaaS Corp',
++    description: 'We need an expert to build a high-performance Next.js dashboard with PostgreSQL and automated CI/CD.',
++    compensation: '$5,000 fixed',
++    url: 'https://remoteok.com/j/12345',
++    applyMethod: 'direct_email',
++    postedAt: new Date().toISOString(),
++  };
++
++  const sampleJobOpportunity: Opportunity = {
++    id: 'opp-job-1',
++    sourceId: 'src-2',
++    platform: 'weworkremotely',
++    track: 'job',
++    title: 'Staff Backend Infrastructure Engineer',
++    company: 'StreamGlobal',
++    description: 'Looking for a Staff Engineer to lead high-throughput microservices architecture and distributed databases.',
++    compensation: '$160,000 - $190,000/yr',
++    url: 'https://weworkremotely.com/j/67890',
++    applyMethod: 'web_form',
++    postedAt: new Date().toISOString(),
++  };
++
++  describe('src/utils/registry.ts - extractNumericBudget', () => {
++    it('extracts single numeric budget with currency symbol', () => {
++      expect(extractNumericBudget('$500')).toBe(500);
++      expect(extractNumericBudget('$5,000 fixed')).toBe(5000);
++      expect(extractNumericBudget('€850')).toBe(850);
++      expect(extractNumericBudget('£1,200')).toBe(1200);
++      expect(extractNumericBudget('300 USD')).toBe(300);
++    });
++
++    it('extracts k-multiplier amounts accurately', () => {
++      expect(extractNumericBudget('$120k')).toBe(120000);
++      expect(extractNumericBudget('$150K/yr')).toBe(150000);
++      expect(extractNumericBudget('Rate is $80k')).toBe(80000);
++    });
++
++    it('extracts range upper-bound for budget comparisons', () => {
++      expect(extractNumericBudget('$50 - $80')).toBe(80);
++      expect(extractNumericBudget('$100k - $140k')).toBe(140000);
++      expect(extractNumericBudget('$120,000 - $160,000')).toBe(160000);
++    });
++
++    it('returns null for text without explicit numeric amounts', () => {
++      expect(extractNumericBudget('')).toBeNull();
++      expect(extractNumericBudget('Competitive salary')).toBeNull();
++      expect(extractNumericBudget('DOE')).toBeNull();
++      expect(extractNumericBudget('Equity compensation only')).toBeNull();
++      expect(extractNumericBudget('We need 2 senior engineers')).toBeNull();
++    });
++  });
++
++  describe('src/ai/client.ts - createAIClient', () => {
++    it('creates an OpenAI client with configured baseUrl, apiKey, and headers', () => {
++      const client = createAIClient(mockConfig.llm, {
++        'X-Custom-Header': 'GigPulse-Test',
++      });
++
++      expect(client).toBeInstanceOf(OpenAI);
++      expect(client.baseURL).toBe('https://api.openai.com/v1');
++      expect(client.apiKey).toBe('test-api-key-123');
++    });
++
++    it('creates client with default options if custom headers are omitted', () => {
++      const client = createAIClient(mockConfig.llm);
++      expect(client).toBeInstanceOf(OpenAI);
++      expect(client.apiKey).toBe('test-api-key-123');
++    });
++  });
++
++  describe('src/ai/prompts.ts', () => {
++    it('provides specialized system prompt for freelance track', () => {
++      const prompt = getSystemPrompt('freelance');
++      expect(prompt).toContain('freelance');
++      expect(prompt).toContain('milestone');
++      expect(prompt).toContain('pain points');
++      expect(prompt).toContain('profile.projects');
++      expect(prompt).toContain('JSON');
++    });
++
++    it('provides specialized system prompt for job track', () => {
++      const prompt = getSystemPrompt('job');
++      expect(prompt).toContain('job');
++      expect(prompt).toContain('resume');
++      expect(prompt).toContain('cover letter');
++      expect(prompt).toContain('achievements');
++      expect(prompt).toContain('JSON');
++    });
++
++    it('builds freelance user prompt citing portfolio projects with URLs', () => {
++      const userPrompt = buildUserPrompt(sampleFreelanceOpportunity, sampleProfile);
++      expect(userPrompt).toContain(sampleFreelanceOpportunity.title);
++      expect(userPrompt).toContain(sampleFreelanceOpportunity.company);
++      expect(userPrompt).toContain('GigPulse Engine');
++      expect(userPrompt).toContain('https://github.com/example/gigpulse');
++      expect(userPrompt).toContain('CloudScale Telemetry');
++      expect(userPrompt).toContain('freelance');
++    });
++
++    it('builds job user prompt featuring resume summary and candidate skills', () => {
++      const userPrompt = buildUserPrompt(sampleJobOpportunity, sampleProfile);
++      expect(userPrompt).toContain(sampleJobOpportunity.title);
++      expect(userPrompt).toContain(sampleJobOpportunity.company);
++      expect(userPrompt).toContain(sampleProfile.resumeSummary);
++      expect(userPrompt).toContain('TypeScript');
++      expect(userPrompt).toContain('job');
++    });
++
++    it('includes screening questions in user prompt if present in metadata', () => {
++      const oppWithQuestions: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        metadata: {
++          screeningQuestions: [
++            'How many years of Next.js experience do you have?',
++            'What is your hourly rate?',
++          ],
++        },
++      };
++
++      const userPrompt = buildUserPrompt(oppWithQuestions, sampleProfile);
++      expect(userPrompt).toContain('How many years of Next.js experience do you have?');
++      expect(userPrompt).toContain('What is your hourly rate?');
++    });
++
++    it('handles portfolio projects without github and profile without target compensation or minBudget', () => {
++      const minimalProfile: UserProfile = {
++        skills: ['Python'],
++        resumeSummary: 'Python developer.',
++        preferredTech: ['Python'],
++        projects: [
++          {
++            title: 'Internal Ops CLI',
++            description: 'Automated cluster maintenance tool.',
++            techStack: ['Python', 'Docker'],
++            url: 'https://ops.example.com',
++          },
++        ],
++      };
++
++      const oppWithoutComp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: '',
++        metadata: {
++          screeningQuestions: ['Valid string question', 99999 as any],
++        },
++      };
++
++      const userPrompt = buildUserPrompt(oppWithoutComp, minimalProfile);
++      expect(userPrompt).toContain('GitHub: N/A');
++      expect(userPrompt).toContain('Target Compensation: N/A');
++      expect(userPrompt).toContain('Minimum Budget: N/A');
++      expect(userPrompt).toContain('Compensation/Budget: Unspecified');
++      expect(userPrompt).toContain('Valid string question');
++      expect(userPrompt).not.toContain('99999');
++    });
++
++    it('builds user prompt gracefully when profile has no projects', () => {
++      const profileNoProjects: UserProfile = {
++        ...sampleProfile,
++        projects: [],
++      };
++      const userPrompt = buildUserPrompt(sampleFreelanceOpportunity, profileNoProjects);
++      expect(userPrompt).toContain('No portfolio projects provided.');
++    });
++
++    it('exports valid EVALUATION_RESPONSE_SCHEMA', () => {
++      expect(EVALUATION_RESPONSE_SCHEMA).toBeDefined();
++      expect(EVALUATION_RESPONSE_SCHEMA.properties).toHaveProperty('score');
++      expect(EVALUATION_RESPONSE_SCHEMA.properties).toHaveProperty('fitReason');
++      expect(EVALUATION_RESPONSE_SCHEMA.properties).toHaveProperty('proposal');
++    });
++  });
++
++  describe('src/ai/evaluator.ts - AIEvaluator Rule Pre-Checks', () => {
++    let mockOpenAI: any;
++
++    beforeEach(() => {
++      mockOpenAI = {
++        chat: {
++          completions: {
++            create: vi.fn(),
++          },
++        },
++      };
++    });
++
++    it('immediately rejects opportunities with banned keywords in title without calling LLM', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI);
++      const scamOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        title: 'Full Stack Dev - Equity Only Startup',
++      };
++
++      const result = await evaluator.evaluate(scamOpp, sampleProfile);
++
++      expect(result.score).toBe(0);
++      expect(result.passedFilter).toBe(false);
++      expect(result.proposal).toBe('');
++      expect(result.fitReason).toContain('Rejected by keyword/budget rule:');
++      expect(result.fitReason).toContain('equity only');
++      expect(mockOpenAI.chat.completions.create).not.toHaveBeenCalled();
++    });
++
++    it('immediately rejects opportunities with banned keywords in description (case-insensitive)', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI);
++      const scamOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        description: 'Candidate must complete an UNPAID TEST before interview.',
++      };
++
++      const result = await evaluator.evaluate(scamOpp, sampleProfile);
++
++      expect(result.score).toBe(0);
++      expect(result.passedFilter).toBe(false);
++      expect(result.fitReason).toContain('Rejected by keyword/budget rule:');
++      expect(result.fitReason).toContain('unpaid test');
++      expect(mockOpenAI.chat.completions.create).not.toHaveBeenCalled();
++    });
++
++    it('immediately rejects opportunities below minBudget threshold in compensation', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI);
++      const lowBudgetOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: '$40 fixed',
++      };
++
++      const result = await evaluator.evaluate(lowBudgetOpp, sampleProfile);
++
++      expect(result.score).toBe(0);
++      expect(result.passedFilter).toBe(false);
++      expect(result.fitReason).toContain('Rejected by keyword/budget rule:');
++      expect(result.fitReason).toContain('40');
++      expect(mockOpenAI.chat.completions.create).not.toHaveBeenCalled();
++    });
++
++    it('immediately rejects opportunities below minBudget threshold in metadata.budget', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI);
++      const lowBudgetOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: '',
++        metadata: { budget: 50 },
++      };
++
++      const result = await evaluator.evaluate(lowBudgetOpp, sampleProfile);
++
++      expect(result.score).toBe(0);
++      expect(result.passedFilter).toBe(false);
++      expect(result.fitReason).toContain('Rejected by keyword/budget rule:');
++      expect(result.fitReason).toContain('50');
++      expect(mockOpenAI.chat.completions.create).not.toHaveBeenCalled();
++    });
++
++    it('ignores empty/whitespace banned keywords and handles non-numeric string metadata budget', async () => {
++      const configWithWhitespaceKeyword: AppConfig = {
++        ...mockConfig,
++        filtering: {
++          minBudget: 100,
++          bannedKeywords: ['   ', 'equity only'],
++        },
++      };
++
++      const evaluator = new AIEvaluator(configWithWhitespaceKeyword, mockOpenAI, { retryDelayMs: 1 });
++      const oppWithUnparseableMetadata: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: '$500',
++        metadata: { budget: 'negotiable based on experience' },
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify({ score: 84.7, fitReason: 'Match', proposal: 'Text' }) } }],
++      });
++
++      const result = await evaluator.evaluate(oppWithUnparseableMetadata, sampleProfile);
++
++      expect(result.score).toBe(85); // Rounds 84.7 to 85
++      expect(result.passedFilter).toBe(true);
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(1);
++    });
++
++    it('immediately rejects opportunities below minBudget threshold in metadata.budget as string', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI);
++      const lowBudgetOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: '',
++        metadata: { budget: '$40 fixed' },
++      };
++
++      const result = await evaluator.evaluate(lowBudgetOpp, sampleProfile);
++
++      expect(result.score).toBe(0);
++      expect(result.passedFilter).toBe(false);
++      expect(result.fitReason).toContain('Rejected by keyword/budget rule:');
++      expect(mockOpenAI.chat.completions.create).not.toHaveBeenCalled();
++    });
++
++    it('passes rule pre-check when opportunity has no compensation or metadata budget', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const noCompOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: '',
++        metadata: undefined,
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify({ score: 75, fitReason: 'Match', proposal: 'Hello' }) } }],
++      });
++
++      const result = await evaluator.evaluate(noCompOpp, sampleProfile);
++
++      expect(result.passedFilter).toBe(true);
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(1);
++    });
++
++    it('bypasses pre-check rules when bannedKeywords is empty and minBudget is zero', async () => {
++      const zeroBudgetConfig: AppConfig = {
++        ...mockConfig,
++        filtering: {
++          minBudget: 0,
++          bannedKeywords: [],
++        },
++      };
++
++      const evaluator = new AIEvaluator(zeroBudgetConfig, mockOpenAI, { retryDelayMs: 1 });
++      const opp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        title: 'Work on equity only project',
++        compensation: '$0',
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify({ score: 80, fitReason: 'Match', proposal: 'Text' }) } }],
++      });
++
++      const result = await evaluator.evaluate(opp, sampleProfile);
++
++      expect(result.score).toBe(80);
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(1);
++    });
++
++    it('does not reject opportunities when compensation is unstated or above minBudget', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const mockLLMResponse = {
++        score: 85,
++        fitReason: 'Strong alignment with tech stack',
++        proposal: 'I would love to help you build the Next.js app...',
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(mockLLMResponse) } }],
++      });
++
++      const competitiveOpp: Opportunity = {
++        ...sampleFreelanceOpportunity,
++        compensation: 'Competitive market rate',
++      };
++
++      const result = await evaluator.evaluate(competitiveOpp, sampleProfile);
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(1);
++      expect(result.passedFilter).toBe(true);
++      expect(result.score).toBe(85);
++    });
++  });
++
++  describe('src/ai/evaluator.ts - LLM Evaluation & Tracks', () => {
++    let mockOpenAI: any;
++
++    beforeEach(() => {
++      mockOpenAI = {
++        chat: {
++          completions: {
++            create: vi.fn(),
++          },
++        },
++      };
++    });
++
++    it('supports evaluateOpportunity alias method', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const mockLLMResponse = {
++        score: 85,
++        fitReason: 'Strong match',
++        proposal: 'Proposal text',
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(mockLLMResponse) } }],
++      });
++
++      const result = await evaluator.evaluateOpportunity(sampleFreelanceOpportunity, sampleProfile);
++      expect(result.score).toBe(85);
++      expect(result.passedFilter).toBe(true);
++    });
++
++    it('evaluates freelance track and returns proposal citing portfolio project', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const mockLLMResponse: EvaluationResponse = {
++        score: 92,
++        fitReason: 'Exceptional fit with Next.js, Node.js and PostgreSQL requirements',
++        proposal: 'Hi Acme team, I saw your need for an expert Next.js dashboard. In my project GigPulse Engine (https://github.com/example/gigpulse), I implemented a similar real-time dashboard. Milestone 1: $2,500, Milestone 2: $2,500.',
++        screeningAnswers: {
++          'Years of experience?': '8+ years',
++        },
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(mockLLMResponse) } }],
++      });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(result.score).toBe(92);
++      expect(result.passedFilter).toBe(true);
++      expect(result.fitReason).toBe(mockLLMResponse.fitReason);
++      expect(result.proposal).toContain('GigPulse Engine');
++      expect(result.proposal).toContain('Milestone 1');
++      expect(result.screeningAnswers).toEqual({ 'Years of experience?': '8+ years' });
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledWith({
++        model: 'gpt-4o-mini',
++        temperature: 0.3,
++        response_format: { type: 'json_object' },
++        messages: expect.arrayContaining([
++          expect.objectContaining({ role: 'system' }),
++          expect.objectContaining({ role: 'user' }),
++        ]),
++      });
++    });
++
++    it('evaluates job track and returns tailored employment cover letter', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const mockLLMResponse: EvaluationResponse = {
++        score: 88,
++        fitReason: 'Strong leadership and distributed systems background',
++        proposal: 'Dear Hiring Manager at StreamGlobal,\n\nI am writing to express my strong interest in the Staff Backend Infrastructure Engineer position...',
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(mockLLMResponse) } }],
++      });
++
++      const result = await evaluator.evaluate(sampleJobOpportunity, sampleProfile);
++
++      expect(result.score).toBe(88);
++      expect(result.passedFilter).toBe(true);
++      expect(result.proposal).toContain('Dear Hiring Manager');
++      expect(result.screeningAnswers).toBeUndefined();
++    });
++
++    it('marks passedFilter false when score is below 70 threshold', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const mockLLMResponse: EvaluationResponse = {
++        score: 62,
++        fitReason: 'Candidate lacks Go and Kafka production experience required for this role',
++        proposal: 'I am applying for the role...',
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(mockLLMResponse) } }],
++      });
++
++      const result = await evaluator.evaluate(sampleJobOpportunity, sampleProfile);
++
++      expect(result.score).toBe(62);
++      expect(result.passedFilter).toBe(false);
++    });
++
++    it('marks passedFilter true when score is exactly 70 threshold', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const mockLLMResponse: EvaluationResponse = {
++        score: 70,
++        fitReason: 'Acceptable match meeting core requirements',
++        proposal: 'Proposal text...',
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(mockLLMResponse) } }],
++      });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(result.score).toBe(70);
++      expect(result.passedFilter).toBe(true);
++    });
++
++    it('provides safe defaults when LLM returns incomplete or out-of-range fields', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const incompleteResponse = {
++        score: 150, // Should be clamped to 100
++        // fitReason omitted
++        // proposal omitted
++        screeningAnswers: 'not an object', // Should be undefined
++      };
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: JSON.stringify(incompleteResponse) } }],
++      });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(result.score).toBe(100);
++      expect(result.fitReason).toBe('');
++      expect(result.proposal).toBe('');
++      expect(result.screeningAnswers).toBeUndefined();
++      expect(result.passedFilter).toBe(true);
++    });
++
++    it('defaults score to 0 when LLM returns non-number or negative score', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const negativeResponse = {
++        score: -20,
++        fitReason: 'Unqualified',
++        proposal: '',
++      };
++
++      mockOpenAI.chat.completions.create
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify(negativeResponse) } }],
++        })
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify({ score: 0, fitReason: 'Zero', proposal: '' }) } }],
++        })
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify({ score: 'not-a-number', fitReason: 'Invalid', proposal: '' }) } }],
++        })
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify({ fitReason: 'Missing score', proposal: '' }) } }],
++        });
++
++      const result1 = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++      expect(result1.score).toBe(0);
++      expect(result1.passedFilter).toBe(false);
++
++      const result2 = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++      expect(result2.score).toBe(0);
++      expect(result2.passedFilter).toBe(false);
++
++      const result3 = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++      expect(result3.score).toBe(0);
++
++      const result4 = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++      expect(result4.score).toBe(0);
++    });
++
++    it('handles markdown code fences in LLM response JSON', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++      const rawJson = JSON.stringify({
++        score: 78,
++        fitReason: 'Good match',
++        proposal: 'Custom proposal',
++      });
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: `\`\`\`json\n${rawJson}\n\`\`\`` } }],
++      });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(result.score).toBe(78);
++      expect(result.passedFilter).toBe(true);
++      expect(result.proposal).toBe('Custom proposal');
++    });
++
++    it('throws error when LLM response is not valid JSON', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: 'This is not json at all' } }],
++      });
++
++      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
++        /Failed to parse AI response as JSON/
++      );
++    });
++
++    it('throws error when LLM response content is empty', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 1 });
++
++      mockOpenAI.chat.completions.create.mockResolvedValueOnce({
++        choices: [{ message: { content: null } }],
++      });
++
++      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
++        /Empty completion content returned by AI/
++      );
++    });
++  });
++
++  describe('src/ai/evaluator.ts - Transient Error Retries & Backoff', () => {
++    let mockOpenAI: any;
++
++    beforeEach(() => {
++      mockOpenAI = {
++        chat: {
++          completions: {
++            create: vi.fn(),
++          },
++        },
++      };
++    });
++
++    it('retries on 429 rate limit error and succeeds on 2nd attempt', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      const rateLimitError = new Error('Rate limit reached');
++      (rateLimitError as any).status = 429;
++
++      const successResponse = {
++        score: 80,
++        fitReason: 'Great fit',
++        proposal: 'Proposal text',
++      };
++
++      mockOpenAI.chat.completions.create
++        .mockRejectedValueOnce(rateLimitError)
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify(successResponse) } }],
++        });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(2);
++      expect(result.score).toBe(80);
++      expect(result.passedFilter).toBe(true);
++    });
++
++    it('retries on 503 service unavailable error and succeeds on 3rd attempt', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      const serverError = new Error('Service Unavailable');
++      (serverError as any).status = 503;
++
++      const successResponse = {
++        score: 85,
++        fitReason: 'High match',
++        proposal: 'Ready to build',
++      };
++
++      mockOpenAI.chat.completions.create
++        .mockRejectedValueOnce(serverError)
++        .mockRejectedValueOnce(serverError)
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify(successResponse) } }],
++        });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(3);
++      expect(result.score).toBe(85);
++    });
++
++    it('retries on network transient error ECONNRESET', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      const netError = new Error('Connection reset');
++      (netError as any).code = 'ECONNRESET';
++
++      const successResponse = {
++        score: 82,
++        fitReason: 'Solid match',
++        proposal: 'Ready',
++      };
++
++      mockOpenAI.chat.completions.create
++        .mockRejectedValueOnce(netError)
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify(successResponse) } }],
++        });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(2);
++      expect(result.score).toBe(82);
++    });
++
++    it('retries on 502 Bad Gateway and rate limit error in message string', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      const badGateway = new Error('Bad Gateway');
++      (badGateway as any).status = 502;
++
++      const rateLimitMsg = new Error('You exceeded your current rate limit');
++
++      const successResponse = {
++        score: 88,
++        fitReason: 'Recovered',
++        proposal: 'Ready',
++      };
++
++      mockOpenAI.chat.completions.create
++        .mockRejectedValueOnce(badGateway)
++        .mockRejectedValueOnce(rateLimitMsg)
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify(successResponse) } }],
++        });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(3);
++      expect(result.score).toBe(88);
++    });
++
++    it('retries on ECONNREFUSED network error', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      const refusedError = new Error('Connection refused');
++      (refusedError as any).code = 'ECONNREFUSED';
++
++      const successResponse = {
++        score: 85,
++        fitReason: 'Match',
++        proposal: 'Proposal',
++      };
++
++      mockOpenAI.chat.completions.create
++        .mockRejectedValueOnce(refusedError)
++        .mockResolvedValueOnce({
++          choices: [{ message: { content: JSON.stringify(successResponse) } }],
++        });
++
++      const result = await evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile);
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(2);
++      expect(result.score).toBe(85);
++    });
++
++    it('does not retry when thrown error is a primitive non-object', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      mockOpenAI.chat.completions.create.mockRejectedValueOnce('string error');
++
++      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toBe('string error');
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(1);
++    });
++
++    it('fails after exceeding max retries on persistent 500 error', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5, maxRetries: 3 });
++
++      const serverError = new Error('Internal Server Error');
++      (serverError as any).status = 500;
++
++      mockOpenAI.chat.completions.create.mockRejectedValue(serverError);
++
++      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
++        'Internal Server Error'
++      );
++
++      // Initial call + 3 retries = 4 calls total
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(4);
++    });
++
++    it('does not retry on non-transient 400 Bad Request error', async () => {
++      const evaluator = new AIEvaluator(mockConfig, mockOpenAI, { retryDelayMs: 5 });
++
++      const clientError = new Error('Bad Request: Invalid model parameters');
++      (clientError as any).status = 400;
++
++      mockOpenAI.chat.completions.create.mockRejectedValueOnce(clientError);
++
++      await expect(evaluator.evaluate(sampleFreelanceOpportunity, sampleProfile)).rejects.toThrow(
++        'Bad Request: Invalid model parameters'
++      );
++
++      expect(mockOpenAI.chat.completions.create).toHaveBeenCalledTimes(1);
++    });
++
++    it('instantiates default OpenAI client if none provided in constructor', () => {
++      const evaluator = new AIEvaluator(mockConfig);
++      expect((evaluator as any).client).toBeInstanceOf(OpenAI);
++    });
++  });
++});

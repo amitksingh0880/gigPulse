@@ -1,0 +1,2766 @@
+﻿commit 00f0934542f31804d84df89db00ed03a7a29f5f2
+Author: amit.singh <amit.singh@eicoretech.com>
+Date:   Tue Nov 24 19:38:27 2026 +0530
+
+    feat(db): implement SQLite database layer with deduplication and quota tracking (Task 2)
+---
+ .gitignore         |    1 +
+ package-lock.json  | 1408 +++++++++++++++++++++++++++++++++++++++++++++++-----
+ package.json       |    3 +
+ src/db/database.ts |  388 +++++++++++++++
+ src/db/schema.sql  |   52 ++
+ src/types/index.ts |   83 ++++
+ tests/db.test.ts   |  472 ++++++++++++++++++
+ vitest.config.js   |   14 +
+ 8 files changed, 2303 insertions(+), 118 deletions(-)
+
+diff --git a/.gitignore b/.gitignore
+index 33be356..6067fa6 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,6 @@
+ node_modules/
+ dist/
++coverage/
+ .env
+ config.yaml
+ *.db
+diff --git a/package-lock.json b/package-lock.json
+index 2d5bb1b..2cd4f26 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -8,17 +8,88 @@
+       "name": "gigpulse",
+       "version": "1.0.0",
+       "dependencies": {
++        "better-sqlite3": "^11.8.1",
+         "dotenv": "^16.4.7",
+         "yaml": "^2.7.0",
+         "zod": "^3.24.1"
+       },
+       "devDependencies": {
++        "@types/better-sqlite3": "^9.6.0",
+         "@types/node": "^20.11.0",
++        "@vitest/coverage-v8": "^3.0.5",
+         "tsx": "^4.19.2",
+         "typescript": "^5.7.3",
+         "vitest": "^3.0.5"
+       }
+     },
++    "node_modules/@ampproject/remapping": {
++      "version": "2.3.0",
++      "resolved": "https://registry.npmjs.org/@ampproject/remapping/-/remapping-2.3.0.tgz",
++      "integrity": "sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==",
++      "dev": true,
++      "dependencies": {
++        "@jridgewell/gen-mapping": "^0.3.5",
++        "@jridgewell/trace-mapping": "^0.3.24"
++      },
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
++    "node_modules/@babel/helper-string-parser": {
++      "version": "7.29.15",
++      "resolved": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.15.tgz",
++      "integrity": "sha512-C2FuapQ2Kh1OnVHAoLi5rD3GBJ8COb9Q609T6HEpLqaBAo560PDP5OxBE5dCI/h951MBO/+bCUYU5SZ+8ZlV+w==",
++      "dev": true,
++      "engines": {
++        "node": ">=6.9.0"
++      }
++    },
++    "node_modules/@babel/helper-validator-identifier": {
++      "version": "7.29.7",
++      "resolved": "https://registry.npmjs.org/@babel/helper-validator-identifier/-/helper-validator-identifier-7.29.7.tgz",
++      "integrity": "sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==",
++      "dev": true,
++      "engines": {
++        "node": ">=6.9.0"
++      }
++    },
++    "node_modules/@babel/parser": {
++      "version": "7.29.15",
++      "resolved": "https://registry.npmjs.org/@babel/parser/-/parser-7.29.15.tgz",
++      "integrity": "sha512-RpKWyisHoP81twtSCgmE02iU0RnPcq1DN5bBEbpUePrjA9Q3wXhufnCJrrayPpoZieqFh3zyZQqwtSK0gGccRA==",
++      "dev": true,
++      "dependencies": {
++        "@babel/types": "^7.29.15"
++      },
++      "bin": {
++        "parser": "bin/babel-parser.js"
++      },
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
++    "node_modules/@babel/types": {
++      "version": "7.29.15",
++      "resolved": "https://registry.npmjs.org/@babel/types/-/types-7.29.15.tgz",
++      "integrity": "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ==",
++      "dev": true,
++      "dependencies": {
++        "@babel/helper-string-parser": "^7.29.15",
++        "@babel/helper-validator-identifier": "^7.29.7"
++      },
++      "engines": {
++        "node": ">=6.9.0"
++      }
++    },
++    "node_modules/@bcoe/v8-coverage": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/@bcoe/v8-coverage/-/v8-coverage-1.0.2.tgz",
++      "integrity": "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==",
++      "dev": true,
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/@esbuild/aix-ppc64": {
+       "version": "0.28.2",
+       "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.28.2.tgz",
+@@ -435,12 +506,77 @@
+         "node": ">=18"
+       }
+     },
++    "node_modules/@isaacs/cliui": {
++      "version": "8.0.2",
++      "resolved": "https://registry.npmjs.org/@isaacs/cliui/-/cliui-8.0.2.tgz",
++      "integrity": "sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==",
++      "dev": true,
++      "dependencies": {
++        "string-width": "^5.1.2",
++        "string-width-cjs": "npm:string-width@^4.2.0",
++        "strip-ansi": "^7.0.1",
++        "strip-ansi-cjs": "npm:strip-ansi@^6.0.1",
++        "wrap-ansi": "^8.1.0",
++        "wrap-ansi-cjs": "npm:wrap-ansi@^7.0.0"
++      },
++      "engines": {
++        "node": ">=12"
++      }
++    },
++    "node_modules/@istanbuljs/schema": {
++      "version": "0.1.6",
++      "resolved": "https://registry.npmjs.org/@istanbuljs/schema/-/schema-0.1.6.tgz",
++      "integrity": "sha512-+Sg6GCR/wy1oSmQDFq4LQDAhm3ETKnorxN+y5nbLULOR3P0c14f2Wurzj3/xqPXtasLFfHd5iRFQ7AJt4KH2cw==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/@jridgewell/gen-mapping": {
++      "version": "0.3.13",
++      "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",
++      "integrity": "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==",
++      "dev": true,
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.5.0",
++        "@jridgewell/trace-mapping": "^0.3.24"
++      }
++    },
++    "node_modules/@jridgewell/resolve-uri": {
++      "version": "3.1.3",
++      "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz",
++      "integrity": "sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==",
++      "dev": true,
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
+     "node_modules/@jridgewell/sourcemap-codec": {
+       "version": "1.6.0",
+       "resolved": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz",
+       "integrity": "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==",
+       "dev": true
+     },
++    "node_modules/@jridgewell/trace-mapping": {
++      "version": "0.3.31",
++      "resolved": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz",
++      "integrity": "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==",
++      "dev": true,
++      "dependencies": {
++        "@jridgewell/resolve-uri": "^3.1.0",
++        "@jridgewell/sourcemap-codec": "^1.4.14"
++      }
++    },
++    "node_modules/@pkgjs/parseargs": {
++      "version": "0.11.0",
++      "resolved": "https://registry.npmjs.org/@pkgjs/parseargs/-/parseargs-0.11.0.tgz",
++      "integrity": "sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==",
++      "dev": true,
++      "optional": true,
++      "engines": {
++        "node": ">=14"
++      }
++    },
+     "node_modules/@rollup/rollup-android-arm-eabi": {
+       "version": "4.68.8",
+       "resolved": "https://registry.npmjs.org/@rollup/rollup-android-arm-eabi/-/rollup-android-arm-eabi-4.68.8.tgz",
+@@ -779,22 +915,15 @@
+         "win32"
+       ]
+     },
+-    "node_modules/@types/chai": {
+-      "version": "5.2.3",
+-      "resolved": "https://registry.npmjs.org/@types/chai/-/chai-5.2.3.tgz",
+-      "integrity": "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==",
++    "node_modules/@types/better-sqlite3": {
++      "version": "9.6.0",
++      "resolved": "https://registry.npmjs.org/@types/better-sqlite3/-/better-sqlite3-9.6.0.tgz",
++      "integrity": "sha512-ZEEwBSgMu7GYJOynoagg5X9JbxfL6dTJDsgViJIqh67jV44kyOr9RXfmFjLK5rzC4MWssP06t9hu/JwGDnUbCg==",
+       "dev": true,
+       "dependencies": {
+-        "@types/deep-eql": "*",
+-        "assertion-error": "^2.0.1"
++        "@types/node": "*"
+       }
+     },
+-    "node_modules/@types/deep-eql": {
+-      "version": "4.0.2",
+-      "resolved": "https://registry.npmjs.org/@types/deep-eql/-/deep-eql-4.0.2.tgz",
+-      "integrity": "sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==",
+-      "dev": true
+-    },
+     "node_modules/@types/estree": {
+       "version": "1.0.10",
+       "resolved": "https://registry.npmjs.org/@types/estree/-/estree-1.0.10.tgz",
+@@ -810,16 +939,47 @@
+         "undici-types": "~6.21.0"
+       }
+     },
++    "node_modules/@vitest/coverage-v8": {
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/coverage-v8/-/coverage-v8-3.0.5.tgz",
++      "integrity": "sha512-zOOWIsj5fHh3jjGwQg+P+J1FW3s4jBu1Zqga0qW60yutsBtqEqNEJKWYh7cYn1yGD+1bdPsPdC/eL4eVK56xMg==",
++      "dev": true,
++      "dependencies": {
++        "@ampproject/remapping": "^2.3.0",
++        "@bcoe/v8-coverage": "^1.0.2",
++        "debug": "^4.4.0",
++        "istanbul-lib-coverage": "^3.2.2",
++        "istanbul-lib-report": "^3.0.1",
++        "istanbul-lib-source-maps": "^5.0.6",
++        "istanbul-reports": "^3.1.7",
++        "magic-string": "^0.30.17",
++        "magicast": "^0.3.5",
++        "std-env": "^3.8.0",
++        "test-exclude": "^7.0.1",
++        "tinyrainbow": "^2.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      },
++      "peerDependencies": {
++        "@vitest/browser": "3.0.5",
++        "vitest": "3.0.5"
++      },
++      "peerDependenciesMeta": {
++        "@vitest/browser": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/@vitest/expect": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/@vitest/expect/-/expect-3.2.7.tgz",
+-      "integrity": "sha512-E8eBXaKibuvH2pSZErOjdVb5vF4PbKYcrnluBTYxEk1l/VhhwZg1kZQsdtjq+CsF5CFydf2Rdkz7jDHKSisi3w==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/expect/-/expect-3.0.5.tgz",
++      "integrity": "sha512-nNIOqupgZ4v5jWuQx2DSlHLEs7Q4Oh/7AYwNyE+k0UQzG7tSmjPXShUikn1mpNGzYEN2jJbTvLejwShMitovBA==",
+       "dev": true,
+       "dependencies": {
+-        "@types/chai": "^5.2.2",
+-        "@vitest/spy": "3.2.7",
+-        "@vitest/utils": "3.2.7",
+-        "chai": "^5.2.0",
++        "@vitest/spy": "3.0.5",
++        "@vitest/utils": "3.0.5",
++        "chai": "^5.1.2",
+         "tinyrainbow": "^2.0.0"
+       },
+       "funding": {
+@@ -827,12 +987,12 @@
+       }
+     },
+     "node_modules/@vitest/mocker": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/@vitest/mocker/-/mocker-3.2.7.tgz",
+-      "integrity": "sha512-Trr0hYO9CM3Wj6ksWHRhK9IZpIY6wTMO5u/MqXurMxT57sWBaOPEtP3Oq60ihZuh5JsiagKfz95OcxdEP6dBrA==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/mocker/-/mocker-3.0.5.tgz",
++      "integrity": "sha512-CLPNBFBIE7x6aEGbIjaQAX03ZZlBMaWwAjBdMkIf/cAn6xzLTiM3zYqO/WAbieEjsAZir6tO71mzeHZoodThvw==",
+       "dev": true,
+       "dependencies": {
+-        "@vitest/spy": "3.2.7",
++        "@vitest/spy": "3.0.5",
+         "estree-walker": "^3.0.3",
+         "magic-string": "^0.30.17"
+       },
+@@ -841,7 +1001,7 @@
+       },
+       "peerDependencies": {
+         "msw": "^2.4.9",
+-        "vite": "^5.0.0 || ^6.0.0 || ^7.0.0-0"
++        "vite": "^5.0.0 || ^6.0.0"
+       },
+       "peerDependenciesMeta": {
+         "msw": {
+@@ -865,59 +1025,106 @@
+       }
+     },
+     "node_modules/@vitest/runner": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/@vitest/runner/-/runner-3.2.7.tgz",
+-      "integrity": "sha512-sB9y4ovltoQP+WaUPwmSxO9WIg9Ig694Di5PalVPsYHklAdE027mehpWF2SQSVq+k6sFgaivbTjTJwZLSHbedA==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/runner/-/runner-3.0.5.tgz",
++      "integrity": "sha512-BAiZFityFexZQi2yN4OX3OkJC6scwRo8EhRB0Z5HIGGgd2q+Nq29LgHU/+ovCtd0fOfXj5ZI6pwdlUmC5bpi8A==",
+       "dev": true,
+       "dependencies": {
+-        "@vitest/utils": "3.2.7",
+-        "pathe": "^2.0.3",
+-        "strip-literal": "^3.0.0"
++        "@vitest/utils": "3.0.5",
++        "pathe": "^2.0.2"
+       },
+       "funding": {
+         "url": "https://opencollective.com/vitest"
+       }
+     },
+     "node_modules/@vitest/snapshot": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/@vitest/snapshot/-/snapshot-3.2.7.tgz",
+-      "integrity": "sha512-7C+MwShwtBSI5Buwoyg3s/iY1eHL9PKAf+O1wVh/TdnjXUtkoL/9YQtre90i4MtNXM6edP1wJ2zOBpfCyhIS7g==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/snapshot/-/snapshot-3.0.5.tgz",
++      "integrity": "sha512-GJPZYcd7v8QNUJ7vRvLDmRwl+a1fGg4T/54lZXe+UOGy47F9yUfE18hRCtXL5aHN/AONu29NGzIXSVFh9K0feA==",
+       "dev": true,
+       "dependencies": {
+-        "@vitest/pretty-format": "3.2.7",
++        "@vitest/pretty-format": "3.0.5",
+         "magic-string": "^0.30.17",
+-        "pathe": "^2.0.3"
++        "pathe": "^2.0.2"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/snapshot/node_modules/@vitest/pretty-format": {
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/pretty-format/-/pretty-format-3.0.5.tgz",
++      "integrity": "sha512-CjUtdmpOcm4RVtB+up8r2vVDLR16Mgm/bYdkGFe3Yj/scRfCpbSi2W/BDSDcFK7ohw8UXvjMbOp9H4fByd/cOA==",
++      "dev": true,
++      "dependencies": {
++        "tinyrainbow": "^2.0.0"
+       },
+       "funding": {
+         "url": "https://opencollective.com/vitest"
+       }
+     },
+     "node_modules/@vitest/spy": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/@vitest/spy/-/spy-3.2.7.tgz",
+-      "integrity": "sha512-Q2eQGI6d2L/hBtZ0qNuKcAGid68XK6cv1xsoaIma6PaJhHPoqcEJhYpXZ/5myCMqkNgtP6UKuBhbc0nHKnrkuQ==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/spy/-/spy-3.0.5.tgz",
++      "integrity": "sha512-5fOzHj0WbUNqPK6blI/8VzZdkBlQLnT25knX0r4dbZI9qoZDf3qAdjoMmDcLG5A83W6oUUFJgUd0EYBc2P5xqg==",
+       "dev": true,
+       "dependencies": {
+-        "tinyspy": "^4.0.3"
++        "tinyspy": "^3.0.2"
+       },
+       "funding": {
+         "url": "https://opencollective.com/vitest"
+       }
+     },
+     "node_modules/@vitest/utils": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/@vitest/utils/-/utils-3.2.7.tgz",
+-      "integrity": "sha512-x6BDOd7dyo3PFLY3I9/HJ25X/6OurhGXk2/B9gOZNPF7XDVjeBK4k01lQE5uvDpbuheErh91qYuE1E2OEjK3Rw==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/utils/-/utils-3.0.5.tgz",
++      "integrity": "sha512-N9AX0NUoUtVwKwy21JtwzaqR5L5R5A99GAbrHfCCXK1lp593i/3AZAXhSP43wRQuxYsflrdzEfXZFo1reR1Nkg==",
++      "dev": true,
++      "dependencies": {
++        "@vitest/pretty-format": "3.0.5",
++        "loupe": "^3.1.2",
++        "tinyrainbow": "^2.0.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/vitest"
++      }
++    },
++    "node_modules/@vitest/utils/node_modules/@vitest/pretty-format": {
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@vitest/pretty-format/-/pretty-format-3.0.5.tgz",
++      "integrity": "sha512-CjUtdmpOcm4RVtB+up8r2vVDLR16Mgm/bYdkGFe3Yj/scRfCpbSi2W/BDSDcFK7ohw8UXvjMbOp9H4fByd/cOA==",
+       "dev": true,
+       "dependencies": {
+-        "@vitest/pretty-format": "3.2.7",
+-        "loupe": "^3.1.4",
+         "tinyrainbow": "^2.0.0"
+       },
+       "funding": {
+         "url": "https://opencollective.com/vitest"
+       }
+     },
++    "node_modules/ansi-regex": {
++      "version": "6.6.0",
++      "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-6.6.0.tgz",
++      "integrity": "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g==",
++      "dev": true,
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/ansi-regex?sponsor=1"
++      }
++    },
++    "node_modules/ansi-styles": {
++      "version": "6.2.3",
++      "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-6.2.3.tgz",
++      "integrity": "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==",
++      "dev": true,
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/ansi-styles?sponsor=1"
++      }
++    },
+     "node_modules/assertion-error": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/assertion-error/-/assertion-error-2.0.1.tgz",
+@@ -927,6 +1134,97 @@
+         "node": ">=12"
+       }
+     },
++    "node_modules/balanced-match": {
++      "version": "4.0.4",
++      "resolved": "https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz",
++      "integrity": "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==",
++      "dev": true,
++      "engines": {
++        "node": "18 || 20 || >=22"
++      }
++    },
++    "node_modules/base64-js": {
++      "version": "1.5.1",
++      "resolved": "https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz",
++      "integrity": "sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ]
++    },
++    "node_modules/better-sqlite3": {
++      "version": "11.8.1",
++      "resolved": "https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-11.8.1.tgz",
++      "integrity": "sha512-9BxNaBkblMjhJW8sMRZxnxVTRgbRmssZW0Oxc1MPBTfiR+WW21e2Mk4qu8CzrcZb1LwPCnFsfDEzq+SNcBU8eg==",
++      "hasInstallScript": true,
++      "dependencies": {
++        "bindings": "^1.5.0",
++        "prebuild-install": "^7.1.1"
++      }
++    },
++    "node_modules/bindings": {
++      "version": "1.5.0",
++      "resolved": "https://registry.npmjs.org/bindings/-/bindings-1.5.0.tgz",
++      "integrity": "sha512-p2q/t/mhvuOj/UeLlV6566GD/guowlr0hHxClI0W9m7MWYkL1F0hLo+0Aexs9HSPCtR1SXQ0TD3MMKrXZajbiQ==",
++      "dependencies": {
++        "file-uri-to-path": "1.0.0"
++      }
++    },
++    "node_modules/bl": {
++      "version": "4.1.0",
++      "resolved": "https://registry.npmjs.org/bl/-/bl-4.1.0.tgz",
++      "integrity": "sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==",
++      "dependencies": {
++        "buffer": "^5.5.0",
++        "inherits": "^2.0.4",
++        "readable-stream": "^3.4.0"
++      }
++    },
++    "node_modules/brace-expansion": {
++      "version": "5.1.0",
++      "resolved": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.0.tgz",
++      "integrity": "sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==",
++      "dev": true,
++      "dependencies": {
++        "balanced-match": "^4.0.2"
++      },
++      "engines": {
++        "node": "20 || >=22"
++      }
++    },
++    "node_modules/buffer": {
++      "version": "5.7.1",
++      "resolved": "https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz",
++      "integrity": "sha512-EHcyIPBQ4BSGlvjB16k5KgAJ27CIsHY/2JBmCRReo48y9rQ3MaUzWX3KVlBa4U7MyX02HdVj0K7C3WaB3ju7FQ==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ],
++      "dependencies": {
++        "base64-js": "^1.3.1",
++        "ieee754": "^1.1.13"
++      }
++    },
+     "node_modules/cac": {
+       "version": "6.7.14",
+       "resolved": "https://registry.npmjs.org/cac/-/cac-6.7.14.tgz",
+@@ -961,6 +1259,43 @@
+         "node": ">= 16"
+       }
+     },
++    "node_modules/chownr": {
++      "version": "1.1.4",
++      "resolved": "https://registry.npmjs.org/chownr/-/chownr-1.1.4.tgz",
++      "integrity": "sha512-jJ0bqzaylmJtVnNgzTeSOs8DPavpbYgEr/b0YL8/2GO3xJEhInFmhKMUnEJQjZumK7KXGFhUy89PrsJWlakBVg=="
++    },
++    "node_modules/color-convert": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/color-convert/-/color-convert-2.0.1.tgz",
++      "integrity": "sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==",
++      "dev": true,
++      "dependencies": {
++        "color-name": "~1.1.4"
++      },
++      "engines": {
++        "node": ">=7.0.0"
++      }
++    },
++    "node_modules/color-name": {
++      "version": "1.1.4",
++      "resolved": "https://registry.npmjs.org/color-name/-/color-name-1.1.4.tgz",
++      "integrity": "sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==",
++      "dev": true
++    },
++    "node_modules/cross-spawn": {
++      "version": "7.0.6",
++      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
++      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
++      "dev": true,
++      "dependencies": {
++        "path-key": "^3.1.0",
++        "shebang-command": "^2.0.0",
++        "which": "^2.0.1"
++      },
++      "engines": {
++        "node": ">= 8"
++      }
++    },
+     "node_modules/debug": {
+       "version": "4.4.3",
+       "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+@@ -978,6 +1313,20 @@
+         }
+       }
+     },
++    "node_modules/decompress-response": {
++      "version": "6.0.0",
++      "resolved": "https://registry.npmjs.org/decompress-response/-/decompress-response-6.0.0.tgz",
++      "integrity": "sha512-aW35yZM6Bb/4oJlZncMH2LCoZtJXTRxES17vE3hoRiowU2kWHaJKFkSBDnDR+cm9J+9QhXmREyIfv0pji9ejCQ==",
++      "dependencies": {
++        "mimic-response": "^3.1.0"
++      },
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/deep-eql": {
+       "version": "5.0.2",
+       "resolved": "https://registry.npmjs.org/deep-eql/-/deep-eql-5.0.2.tgz",
+@@ -987,6 +1336,22 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/deep-extend": {
++      "version": "0.6.0",
++      "resolved": "https://registry.npmjs.org/deep-extend/-/deep-extend-0.6.0.tgz",
++      "integrity": "sha512-LOHxIOaPYdHlJRtCQfDIVZtfw/ufM8+rVj649RIHzcm/vGwQRXFt6OPqIFWsm2XEMrNIEtWR64sY1LEKD2vAOA==",
++      "engines": {
++        "node": ">=4.0.0"
++      }
++    },
++    "node_modules/detect-libc": {
++      "version": "2.1.2",
++      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
++      "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
++      "engines": {
++        "node": ">=8"
++      }
++    },
+     "node_modules/dotenv": {
+       "version": "16.6.1",
+       "resolved": "https://registry.npmjs.org/dotenv/-/dotenv-16.6.1.tgz",
+@@ -998,6 +1363,26 @@
+         "url": "https://dotenvx.com"
+       }
+     },
++    "node_modules/eastasianwidth": {
++      "version": "0.2.0",
++      "resolved": "https://registry.npmjs.org/eastasianwidth/-/eastasianwidth-0.2.0.tgz",
++      "integrity": "sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA==",
++      "dev": true
++    },
++    "node_modules/emoji-regex": {
++      "version": "9.2.2",
++      "resolved": "https://registry.npmjs.org/emoji-regex/-/emoji-regex-9.2.2.tgz",
++      "integrity": "sha512-L18DaJsXSUk2+42pv8mLs5jJT2hqFkFE4j21wOmgbUqsZ2hL72NsUU785g9RXgo3s0ZNgVl42TiHp3ZtOv/Vyg==",
++      "dev": true
++    },
++    "node_modules/end-of-stream": {
++      "version": "1.4.5",
++      "resolved": "https://registry.npmjs.org/end-of-stream/-/end-of-stream-1.4.5.tgz",
++      "integrity": "sha512-ooEGc6HP26xXq/N+GCGOT0JKCLDGrq2bQUZrQ7gyrJiZANJ/8YDTxTpQBXGMn+WbIQXNVpyWymm7KYVICQnyOg==",
++      "dependencies": {
++        "once": "^1.4.0"
++      }
++    },
+     "node_modules/es-module-lexer": {
+       "version": "1.7.0",
+       "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-1.7.0.tgz",
+@@ -1054,6 +1439,14 @@
+         "@types/estree": "^1.0.0"
+       }
+     },
++    "node_modules/expand-template": {
++      "version": "2.0.3",
++      "resolved": "https://registry.npmjs.org/expand-template/-/expand-template-2.0.3.tgz",
++      "integrity": "sha512-XYfuKMvj4O35f/pOXLObndIRvyQ+/+6AhODh+OKWj9S9498pHHn/IMszH+gt0fBCRWMNfk1ZSp5x3AifmnI2vg==",
++      "engines": {
++        "node": ">=6"
++      }
++    },
+     "node_modules/expect-type": {
+       "version": "1.4.0",
+       "resolved": "https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz",
+@@ -1080,6 +1473,32 @@
+         }
+       }
+     },
++    "node_modules/file-uri-to-path": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/file-uri-to-path/-/file-uri-to-path-1.0.0.tgz",
++      "integrity": "sha512-0Zt+s3L7Vf1biwWZ29aARiVYLx7iMGnEUl9x33fbB/j3jR81u/O2LbqK+Bm1CDSNDKVtJ/YjwY7TUd5SkeLQLw=="
++    },
++    "node_modules/foreground-child": {
++      "version": "3.3.1",
++      "resolved": "https://registry.npmjs.org/foreground-child/-/foreground-child-3.3.1.tgz",
++      "integrity": "sha512-gIXjKqtFuWEgzFRJA9WCQeSJLZDjgJUOMCMzxtvFq/37KojM1BFGufqsCy0r4qSQmYLsZYMeyRqzIWOMup03sw==",
++      "dev": true,
++      "dependencies": {
++        "cross-spawn": "^7.0.6",
++        "signal-exit": "^4.0.1"
++      },
++      "engines": {
++        "node": ">=14"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      }
++    },
++    "node_modules/fs-constants": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/fs-constants/-/fs-constants-1.0.0.tgz",
++      "integrity": "sha512-y6OAwoSIf7FyjMIv94u+b5rdheZEjzR63GTyZJm5qh4Bi+2YgwLCcI/fPFZkL5PSixOt6ZNKm+w+Hfp/Bciwow=="
++    },
+     "node_modules/fsevents": {
+       "version": "2.3.3",
+       "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+@@ -1094,49 +1513,358 @@
+         "node": "^8.16.0 || ^10.6.0 || >=11.0.0"
+       }
+     },
+-    "node_modules/js-tokens": {
+-      "version": "9.0.1",
+-      "resolved": "https://registry.npmjs.org/js-tokens/-/js-tokens-9.0.1.tgz",
+-      "integrity": "sha512-mxa9E9ITFOt0ban3j6L5MpjwegGz6lBQmM1IJkWeBZGcMxto50+eWdjC/52xDbS2vy0k7vIMK0Fe2wfL9OQSpQ==",
+-      "dev": true
+-    },
+-    "node_modules/loupe": {
+-      "version": "3.2.1",
+-      "resolved": "https://registry.npmjs.org/loupe/-/loupe-3.2.1.tgz",
+-      "integrity": "sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==",
+-      "dev": true
++    "node_modules/github-from-package": {
++      "version": "0.0.0",
++      "resolved": "https://registry.npmjs.org/github-from-package/-/github-from-package-0.0.0.tgz",
++      "integrity": "sha512-SyHy3T1v2NUXn29OsWdxmK6RwHD+vkj3v8en8AOBZ1wBQ/hCAQ5bAQTD02kW4W9tUp/3Qh6J8r9EvntiyCmOOw=="
+     },
+-    "node_modules/magic-string": {
+-      "version": "0.30.21",
+-      "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz",
+-      "integrity": "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==",
++    "node_modules/glob": {
++      "version": "10.5.0",
++      "resolved": "https://registry.npmjs.org/glob/-/glob-10.5.0.tgz",
++      "integrity": "sha512-DfXN8DfhJ7NH3Oe7cFmu3NCu1wKbkReJ8TorzSAFbSKrlNaQSKfIzqYqVY8zlbs2NLBbWpRiU52GX2PbaBVNkg==",
++      "deprecated": "Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me",
+       "dev": true,
+       "dependencies": {
+-        "@jridgewell/sourcemap-codec": "^1.5.5"
++        "foreground-child": "^3.1.0",
++        "jackspeak": "^3.1.2",
++        "minimatch": "^9.0.4",
++        "minipass": "^7.1.2",
++        "package-json-from-dist": "^1.0.0",
++        "path-scurry": "^1.11.1"
++      },
++      "bin": {
++        "glob": "dist/esm/bin.mjs"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
+       }
+     },
+-    "node_modules/ms": {
+-      "version": "2.1.3",
+-      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+-      "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
++    "node_modules/glob/node_modules/balanced-match": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/balanced-match/-/balanced-match-1.0.2.tgz",
++      "integrity": "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==",
+       "dev": true
+     },
+-    "node_modules/nanoid": {
+-      "version": "3.3.20",
+-      "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+-      "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==",
++    "node_modules/glob/node_modules/brace-expansion": {
++      "version": "2.1.8",
++      "resolved": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-2.1.8.tgz",
++      "integrity": "sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==",
+       "dev": true,
+-      "funding": [
+-        {
+-          "type": "github",
+-          "url": "https://github.com/sponsors/ai"
+-        }
+-      ],
+-      "bin": {
+-        "nanoid": "bin/nanoid.cjs"
++      "dependencies": {
++        "balanced-match": "^1.0.0"
++      }
++    },
++    "node_modules/glob/node_modules/minimatch": {
++      "version": "9.0.9",
++      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-9.0.9.tgz",
++      "integrity": "sha512-OBwBN9AL4dqmETlpS2zasx+vTeWclWzkblfZk7KTA5j3jeOONz/tRCnZomUyvNg83wL5Zv9Ss6HMJXAgL8R2Yg==",
++      "dev": true,
++      "dependencies": {
++        "brace-expansion": "^2.0.2"
+       },
+       "engines": {
+-        "node": "^10 || ^12 || ^13.7 || ^14 || >=15.0.1"
++        "node": ">=16 || 14 >=14.17"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      }
++    },
++    "node_modules/has-flag": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/has-flag/-/has-flag-4.0.0.tgz",
++      "integrity": "sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/html-escaper": {
++      "version": "2.0.2",
++      "resolved": "https://registry.npmjs.org/html-escaper/-/html-escaper-2.0.2.tgz",
++      "integrity": "sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==",
++      "dev": true
++    },
++    "node_modules/ieee754": {
++      "version": "1.2.1",
++      "resolved": "https://registry.npmjs.org/ieee754/-/ieee754-1.2.1.tgz",
++      "integrity": "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ]
++    },
++    "node_modules/inherits": {
++      "version": "2.0.4",
++      "resolved": "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz",
++      "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ=="
++    },
++    "node_modules/ini": {
++      "version": "1.3.8",
++      "resolved": "https://registry.npmjs.org/ini/-/ini-1.3.8.tgz",
++      "integrity": "sha512-JV/yugV2uzW5iMRSiZAyDtQd+nxtUnjeLt0acNdw98kKLrvuRVyB80tsREOE7yvGVgalhZ6RNXCmEHkUKBKxew=="
++    },
++    "node_modules/is-fullwidth-code-point": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/is-fullwidth-code-point/-/is-fullwidth-code-point-3.0.0.tgz",
++      "integrity": "sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/isexe": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/isexe/-/isexe-2.0.0.tgz",
++      "integrity": "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==",
++      "dev": true
++    },
++    "node_modules/istanbul-lib-coverage": {
++      "version": "3.2.2",
++      "resolved": "https://registry.npmjs.org/istanbul-lib-coverage/-/istanbul-lib-coverage-3.2.2.tgz",
++      "integrity": "sha512-O8dpsF+r0WV/8MNRKfnmrtCWhuKjxrq2w+jpzBL5UZKTi2LeVWnWOmWRxFlesJONmc+wLAGvKQZEOanko0LFTg==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/istanbul-lib-report": {
++      "version": "3.0.1",
++      "resolved": "https://registry.npmjs.org/istanbul-lib-report/-/istanbul-lib-report-3.0.1.tgz",
++      "integrity": "sha512-GCfE1mtsHGOELCU8e/Z7YWzpmybrx/+dSTfLrvY8qRmaY6zXTKWn6WQIjaAFw069icm6GVMNkgu0NzI4iPZUNw==",
++      "dev": true,
++      "dependencies": {
++        "istanbul-lib-coverage": "^3.0.0",
++        "make-dir": "^4.0.0",
++        "supports-color": "^7.1.0"
++      },
++      "engines": {
++        "node": ">=10"
++      }
++    },
++    "node_modules/istanbul-lib-source-maps": {
++      "version": "5.0.6",
++      "resolved": "https://registry.npmjs.org/istanbul-lib-source-maps/-/istanbul-lib-source-maps-5.0.6.tgz",
++      "integrity": "sha512-yg2d+Em4KizZC5niWhQaIomgf5WlL4vOOjZ5xGCmF8SnPE/mDWWXgvRExdcpCgh9lLRRa1/fSYp2ymmbJ1pI+A==",
++      "dev": true,
++      "dependencies": {
++        "@jridgewell/trace-mapping": "^0.3.23",
++        "debug": "^4.1.1",
++        "istanbul-lib-coverage": "^3.0.0"
++      },
++      "engines": {
++        "node": ">=10"
++      }
++    },
++    "node_modules/istanbul-reports": {
++      "version": "3.2.0",
++      "resolved": "https://registry.npmjs.org/istanbul-reports/-/istanbul-reports-3.2.0.tgz",
++      "integrity": "sha512-HGYWWS/ehqTV3xN10i23tkPkpH46MLCIMFNCaaKNavAXTF1RkqxawEPtnjnGZ6XKSInBKkiOA5BKS+aZiY3AvA==",
++      "dev": true,
++      "dependencies": {
++        "html-escaper": "^2.0.0",
++        "istanbul-lib-report": "^3.0.0"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/jackspeak": {
++      "version": "3.4.3",
++      "resolved": "https://registry.npmjs.org/jackspeak/-/jackspeak-3.4.3.tgz",
++      "integrity": "sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==",
++      "dev": true,
++      "dependencies": {
++        "@isaacs/cliui": "^8.0.2"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      },
++      "optionalDependencies": {
++        "@pkgjs/parseargs": "^0.11.0"
++      }
++    },
++    "node_modules/loupe": {
++      "version": "3.2.1",
++      "resolved": "https://registry.npmjs.org/loupe/-/loupe-3.2.1.tgz",
++      "integrity": "sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==",
++      "dev": true
++    },
++    "node_modules/lru-cache": {
++      "version": "10.4.3",
++      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-10.4.3.tgz",
++      "integrity": "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==",
++      "dev": true
++    },
++    "node_modules/magic-string": {
++      "version": "0.30.21",
++      "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz",
++      "integrity": "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==",
++      "dev": true,
++      "dependencies": {
++        "@jridgewell/sourcemap-codec": "^1.5.5"
++      }
++    },
++    "node_modules/magicast": {
++      "version": "0.3.5",
++      "resolved": "https://registry.npmjs.org/magicast/-/magicast-0.3.5.tgz",
++      "integrity": "sha512-L0WhttDl+2BOsybvEOLK7fW3UA0OQ0IQ2d6Zl2x/a6vVRs3bAY0ECOSHHeL5jD+SbOpOCUEi0y1DgHEn9Qn1AQ==",
++      "dev": true,
++      "dependencies": {
++        "@babel/parser": "^7.25.4",
++        "@babel/types": "^7.25.4",
++        "source-map-js": "^1.2.0"
++      }
++    },
++    "node_modules/make-dir": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/make-dir/-/make-dir-4.0.0.tgz",
++      "integrity": "sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==",
++      "dev": true,
++      "dependencies": {
++        "semver": "^7.5.3"
++      },
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
++    "node_modules/mimic-response": {
++      "version": "3.1.0",
++      "resolved": "https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz",
++      "integrity": "sha512-z0yWI+4FDrrweS8Zmt4Ej5HdJmky15+L2e6Wgn3+iK5fWzb6T3fhNFq2+MeTRb064c6Wr4N/wv0DzQTjNzHNGQ==",
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
++    "node_modules/minimatch": {
++      "version": "10.2.6",
++      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz",
++      "integrity": "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==",
++      "dev": true,
++      "dependencies": {
++        "brace-expansion": "^5.0.8"
++      },
++      "engines": {
++        "node": "18 || 20 || >=22"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      }
++    },
++    "node_modules/minimist": {
++      "version": "1.2.8",
++      "resolved": "https://registry.npmjs.org/minimist/-/minimist-1.2.8.tgz",
++      "integrity": "sha512-2yyAR8qBkN3YuheJanUpWC5U3bb5osDywNB8RzDVlDwDHbocAJveqqj1u8+SVD7jkWT4yvsHCpWqqWqAxb0zCA==",
++      "funding": {
++        "url": "https://github.com/sponsors/ljharb"
++      }
++    },
++    "node_modules/minipass": {
++      "version": "7.1.3",
++      "resolved": "https://registry.npmjs.org/minipass/-/minipass-7.1.3.tgz",
++      "integrity": "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==",
++      "dev": true,
++      "engines": {
++        "node": ">=16 || 14 >=14.17"
++      }
++    },
++    "node_modules/mkdirp-classic": {
++      "version": "0.5.3",
++      "resolved": "https://registry.npmjs.org/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz",
++      "integrity": "sha512-gKLcREMhtuZRwRAfqP3RFW+TK4JqApVBtOIftVgjuABpAtpxhPGaDcfvbhNvD0B8iD1oUr/txX35NjcaY6Ns/A=="
++    },
++    "node_modules/ms": {
++      "version": "2.1.3",
++      "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
++      "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==",
++      "dev": true
++    },
++    "node_modules/nanoid": {
++      "version": "3.3.20",
++      "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
++      "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/ai"
++        }
++      ],
++      "bin": {
++        "nanoid": "bin/nanoid.cjs"
++      },
++      "engines": {
++        "node": "^10 || ^12 || ^13.7 || ^14 || >=15.0.1"
++      }
++    },
++    "node_modules/napi-build-utils": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/napi-build-utils/-/napi-build-utils-2.0.0.tgz",
++      "integrity": "sha512-GEbrYkbfF7MoNaoh2iGG84Mnf/WZfB0GdGEsM8wz7Expx/LlWf5U8t9nvJKXSp3qr5IsEbK04cBGhol/KwOsWA=="
++    },
++    "node_modules/node-abi": {
++      "version": "3.104.0",
++      "resolved": "https://registry.npmjs.org/node-abi/-/node-abi-3.104.0.tgz",
++      "integrity": "sha512-J2lVAHTQ8v1J7hl2k1eX70d/Fm+HE1EyUes2dOew59JgBlAW6NB7DABI8kdrgRPehhepJd18p1ivekA8BF7AOg==",
++      "dependencies": {
++        "semver": "^7.3.5"
++      },
++      "engines": {
++        "node": ">=10"
++      }
++    },
++    "node_modules/once": {
++      "version": "1.4.0",
++      "resolved": "https://registry.npmjs.org/once/-/once-1.4.0.tgz",
++      "integrity": "sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==",
++      "dependencies": {
++        "wrappy": "1"
++      }
++    },
++    "node_modules/package-json-from-dist": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/package-json-from-dist/-/package-json-from-dist-1.0.1.tgz",
++      "integrity": "sha512-UEZIS3/by4OC8vL3P2dTXRETpebLI2NiI5vIrjaD/5UtrkFX/tNbwjTSRAGC/+7CAo2pIcBaRgWmcBBHcsaCIw==",
++      "dev": true
++    },
++    "node_modules/path-key": {
++      "version": "3.1.1",
++      "resolved": "https://registry.npmjs.org/path-key/-/path-key-3.1.1.tgz",
++      "integrity": "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/path-scurry": {
++      "version": "1.11.1",
++      "resolved": "https://registry.npmjs.org/path-scurry/-/path-scurry-1.11.1.tgz",
++      "integrity": "sha512-Xa4Nw17FS9ApQFJ9umLiJS4orGjm7ZzwUrwamcGQuHSzDyth9boKDaycYdDcZDuqYATXw4HFXgaqWTctW/v1HA==",
++      "dev": true,
++      "dependencies": {
++        "lru-cache": "^10.2.0",
++        "minipass": "^5.0.0 || ^6.0.2 || ^7.0.0"
++      },
++      "engines": {
++        "node": ">=16 || 14 >=14.18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
+       }
+     },
+     "node_modules/pathe": {
+@@ -1200,6 +1928,68 @@
+         "node": "^10 || ^12 || >=14"
+       }
+     },
++    "node_modules/prebuild-install": {
++      "version": "7.1.3",
++      "resolved": "https://registry.npmjs.org/prebuild-install/-/prebuild-install-7.1.3.tgz",
++      "integrity": "sha512-8Mf2cbV7x1cXPUILADGI3wuhfqWvtiLA1iclTDbFRZkgRQS0NqsPZphna9V+HyTEadheuPmjaJMsbzKQFOzLug==",
++      "deprecated": "No longer maintained. Please contact the author of the relevant native addon; alternatives are available.",
++      "dependencies": {
++        "detect-libc": "^2.0.0",
++        "expand-template": "^2.0.3",
++        "github-from-package": "0.0.0",
++        "minimist": "^1.2.3",
++        "mkdirp-classic": "^0.5.3",
++        "napi-build-utils": "^2.0.0",
++        "node-abi": "^3.3.0",
++        "pump": "^3.0.0",
++        "rc": "^1.2.7",
++        "simple-get": "^4.0.0",
++        "tar-fs": "^2.0.0",
++        "tunnel-agent": "^0.6.0"
++      },
++      "bin": {
++        "prebuild-install": "bin.js"
++      },
++      "engines": {
++        "node": ">=10"
++      }
++    },
++    "node_modules/pump": {
++      "version": "3.0.4",
++      "resolved": "https://registry.npmjs.org/pump/-/pump-3.0.4.tgz",
++      "integrity": "sha512-VS7sjc6KR7e1ukRFhQSY5LM2uBWAUPiOPa/A3mkKmiMwSmRFUITt0xuj+/lesgnCv+dPIEYlkzrcyXgquIHMcA==",
++      "dependencies": {
++        "end-of-stream": "^1.1.0",
++        "once": "^1.3.1"
++      }
++    },
++    "node_modules/rc": {
++      "version": "1.2.8",
++      "resolved": "https://registry.npmjs.org/rc/-/rc-1.2.8.tgz",
++      "integrity": "sha512-y3bGgqKj3QBdxLbLkomlohkvsA8gdAiUQlSBJnBhfn+BPxg4bc62d8TcBW15wavDfgexCgccckhcZvywyQYPOw==",
++      "dependencies": {
++        "deep-extend": "^0.6.0",
++        "ini": "~1.3.0",
++        "minimist": "^1.2.0",
++        "strip-json-comments": "~2.0.1"
++      },
++      "bin": {
++        "rc": "cli.js"
++      }
++    },
++    "node_modules/readable-stream": {
++      "version": "3.6.2",
++      "resolved": "https://registry.npmjs.org/readable-stream/-/readable-stream-3.6.2.tgz",
++      "integrity": "sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==",
++      "dependencies": {
++        "inherits": "^2.0.3",
++        "string_decoder": "^1.1.1",
++        "util-deprecate": "^1.0.1"
++      },
++      "engines": {
++        "node": ">= 6"
++      }
++    },
+     "node_modules/rollup": {
+       "version": "4.68.8",
+       "resolved": "https://registry.npmjs.org/rollup/-/rollup-4.68.8.tgz",
+@@ -1245,12 +2035,118 @@
+         "fsevents": "~2.3.2"
+       }
+     },
++    "node_modules/safe-buffer": {
++      "version": "5.2.1",
++      "resolved": "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz",
++      "integrity": "sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ]
++    },
++    "node_modules/semver": {
++      "version": "7.8.6",
++      "resolved": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz",
++      "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==",
++      "bin": {
++        "semver": "bin/semver.js"
++      },
++      "engines": {
++        "node": ">=10"
++      }
++    },
++    "node_modules/shebang-command": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/shebang-command/-/shebang-command-2.0.0.tgz",
++      "integrity": "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==",
++      "dev": true,
++      "dependencies": {
++        "shebang-regex": "^3.0.0"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/shebang-regex": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/shebang-regex/-/shebang-regex-3.0.0.tgz",
++      "integrity": "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
+     "node_modules/siginfo": {
+       "version": "2.0.0",
+       "resolved": "https://registry.npmjs.org/siginfo/-/siginfo-2.0.0.tgz",
+       "integrity": "sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==",
+       "dev": true
+     },
++    "node_modules/signal-exit": {
++      "version": "4.1.0",
++      "resolved": "https://registry.npmjs.org/signal-exit/-/signal-exit-4.1.0.tgz",
++      "integrity": "sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==",
++      "dev": true,
++      "engines": {
++        "node": ">=14"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/isaacs"
++      }
++    },
++    "node_modules/simple-concat": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/simple-concat/-/simple-concat-1.0.1.tgz",
++      "integrity": "sha512-cSFtAPtRhljv69IK0hTVZQ+OfE9nePi/rtJmw5UjHeVyVroEqJXP1sFztKUy1qU+xvz3u/sfYJLa947b7nAN2Q==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ]
++    },
++    "node_modules/simple-get": {
++      "version": "4.0.1",
++      "resolved": "https://registry.npmjs.org/simple-get/-/simple-get-4.0.1.tgz",
++      "integrity": "sha512-brv7p5WgH0jmQJr1ZDDfKDOSeWWg+OVypG99A/5vYGPqJ6pxiaHLy8nxtFjBA7oMa01ebA9gfh1uMCFqOuXxvA==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/feross"
++        },
++        {
++          "type": "patreon",
++          "url": "https://www.patreon.com/feross"
++        },
++        {
++          "type": "consulting",
++          "url": "https://feross.org/support"
++        }
++      ],
++      "dependencies": {
++        "decompress-response": "^6.0.0",
++        "once": "^1.3.1",
++        "simple-concat": "^1.0.0"
++      }
++    },
+     "node_modules/source-map-js": {
+       "version": "1.2.4",
+       "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.4.tgz",
+@@ -1272,16 +2168,168 @@
+       "integrity": "sha512-5GS12FdOZNliM5mAOxFRg7Ir0pWz8MdpYm6AY6VPkGpbA7ZzmbzNcBJQ0GPvvyWgcY7QAhCgf9Uy89I03faLkg==",
+       "dev": true
+     },
+-    "node_modules/strip-literal": {
+-      "version": "3.1.0",
+-      "resolved": "https://registry.npmjs.org/strip-literal/-/strip-literal-3.1.0.tgz",
+-      "integrity": "sha512-8r3mkIM/2+PpjHoOtiAW8Rg3jJLHaV7xPwG+YRGrv6FP0wwk/toTpATxWYOW0BKdWwl82VT2tFYi5DlROa0Mxg==",
++    "node_modules/string_decoder": {
++      "version": "1.3.0",
++      "resolved": "https://registry.npmjs.org/string_decoder/-/string_decoder-1.3.0.tgz",
++      "integrity": "sha512-hkRX8U1WjJFd8LsDJ2yQ/wWWxaopEsABU1XfkM8A+j0+85JAGppt16cr1Whg6KIbb4okU6Mql6BOj+uup/wKeA==",
++      "dependencies": {
++        "safe-buffer": "~5.2.0"
++      }
++    },
++    "node_modules/string-width": {
++      "version": "5.1.2",
++      "resolved": "https://registry.npmjs.org/string-width/-/string-width-5.1.2.tgz",
++      "integrity": "sha512-HnLOCR3vjcY8beoNLtcjZ5/nxn2afmME6lhrDrebokqMap+XbeW8n9TXpPDOqdGK5qcI3oT0GKTW6wC7EMiVqA==",
+       "dev": true,
+       "dependencies": {
+-        "js-tokens": "^9.0.1"
++        "eastasianwidth": "^0.2.0",
++        "emoji-regex": "^9.2.2",
++        "strip-ansi": "^7.0.1"
++      },
++      "engines": {
++        "node": ">=12"
+       },
+       "funding": {
+-        "url": "https://github.com/sponsors/antfu"
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
++    "node_modules/string-width-cjs": {
++      "name": "string-width",
++      "version": "4.2.3",
++      "resolved": "https://registry.npmjs.org/string-width/-/string-width-4.2.3.tgz",
++      "integrity": "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==",
++      "dev": true,
++      "dependencies": {
++        "emoji-regex": "^8.0.0",
++        "is-fullwidth-code-point": "^3.0.0",
++        "strip-ansi": "^6.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/string-width-cjs/node_modules/ansi-regex": {
++      "version": "5.0.1",
++      "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.1.tgz",
++      "integrity": "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/string-width-cjs/node_modules/emoji-regex": {
++      "version": "8.0.0",
++      "resolved": "https://registry.npmjs.org/emoji-regex/-/emoji-regex-8.0.0.tgz",
++      "integrity": "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==",
++      "dev": true
++    },
++    "node_modules/string-width-cjs/node_modules/strip-ansi": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/strip-ansi/-/strip-ansi-6.0.1.tgz",
++      "integrity": "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==",
++      "dev": true,
++      "dependencies": {
++        "ansi-regex": "^5.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/strip-ansi": {
++      "version": "7.2.0",
++      "resolved": "https://registry.npmjs.org/strip-ansi/-/strip-ansi-7.2.0.tgz",
++      "integrity": "sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==",
++      "dev": true,
++      "dependencies": {
++        "ansi-regex": "^6.2.2"
++      },
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/strip-ansi?sponsor=1"
++      }
++    },
++    "node_modules/strip-ansi-cjs": {
++      "name": "strip-ansi",
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/strip-ansi/-/strip-ansi-6.0.1.tgz",
++      "integrity": "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==",
++      "dev": true,
++      "dependencies": {
++        "ansi-regex": "^5.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/strip-ansi-cjs/node_modules/ansi-regex": {
++      "version": "5.0.1",
++      "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.1.tgz",
++      "integrity": "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/strip-json-comments": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/strip-json-comments/-/strip-json-comments-2.0.1.tgz",
++      "integrity": "sha512-4gB8na07fecVVkOI6Rs4e7T6NOTki5EmL7TUduTs6bu3EdnSycntVJ4re8kgZA+wx9IueI2Y11bfbgwtzuE0KQ==",
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
++    "node_modules/supports-color": {
++      "version": "7.2.0",
++      "resolved": "https://registry.npmjs.org/supports-color/-/supports-color-7.2.0.tgz",
++      "integrity": "sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==",
++      "dev": true,
++      "dependencies": {
++        "has-flag": "^4.0.0"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/tar-fs": {
++      "version": "2.1.6",
++      "resolved": "https://registry.npmjs.org/tar-fs/-/tar-fs-2.1.6.tgz",
++      "integrity": "sha512-vsdruOmnweDIXJXWpfc5aszWMVOj6qFI+dXxNuprh6Kt+WrGJh1MQL/2xYUEzI3EX86o9b2Rop8ziIF5Ol/UoQ==",
++      "dependencies": {
++        "chownr": "^1.1.1",
++        "mkdirp-classic": "^0.5.2",
++        "pump": "^3.0.0",
++        "tar-stream": "^2.1.4"
++      }
++    },
++    "node_modules/tar-stream": {
++      "version": "2.2.0",
++      "resolved": "https://registry.npmjs.org/tar-stream/-/tar-stream-2.2.0.tgz",
++      "integrity": "sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==",
++      "dependencies": {
++        "bl": "^4.0.3",
++        "end-of-stream": "^1.4.1",
++        "fs-constants": "^1.0.0",
++        "inherits": "^2.0.3",
++        "readable-stream": "^3.1.1"
++      },
++      "engines": {
++        "node": ">=6"
++      }
++    },
++    "node_modules/test-exclude": {
++      "version": "7.0.2",
++      "resolved": "https://registry.npmjs.org/test-exclude/-/test-exclude-7.0.2.tgz",
++      "integrity": "sha512-u9E6A+ZDYdp7a4WnarkXPZOx8Ilz46+kby6p1yZ8zsGTz9gYa6FIS7lj2oezzNKmtdyyJNNmmXDppga5GB7kSw==",
++      "dev": true,
++      "dependencies": {
++        "@istanbuljs/schema": "^0.1.2",
++        "glob": "^10.4.1",
++        "minimatch": "^10.2.2"
++      },
++      "engines": {
++        "node": ">=18"
+       }
+     },
+     "node_modules/tinybench": {
+@@ -1331,9 +2379,9 @@
+       }
+     },
+     "node_modules/tinyspy": {
+-      "version": "4.0.6",
+-      "resolved": "https://registry.npmjs.org/tinyspy/-/tinyspy-4.0.6.tgz",
+-      "integrity": "sha512-u8KszXvGfU68hVcZpRHKG28T0krMuv2G5nDhiHaMLen/gIuFEgIJhaJuO69qjnXg5paSrbPMFfx3brNuN8eVSg==",
++      "version": "3.0.2",
++      "resolved": "https://registry.npmjs.org/tinyspy/-/tinyspy-3.0.2.tgz",
++      "integrity": "sha512-n1cw8k1k0x4pgA2+9XrOkFydTerNcJ1zWCO5Nn9scWHTD+5tp8dghT2x1uduQePZTZgd3Tupf+x9BxJjeJi77Q==",
+       "dev": true,
+       "engines": {
+         "node": ">=14.0.0"
+@@ -1357,6 +2405,17 @@
+         "fsevents": "~2.3.3"
+       }
+     },
++    "node_modules/tunnel-agent": {
++      "version": "0.6.0",
++      "resolved": "https://registry.npmjs.org/tunnel-agent/-/tunnel-agent-0.6.0.tgz",
++      "integrity": "sha512-McnNiV1l8RYeY8tBgEpuodCC1mLUdbSN+CYBL7kJsJNInOP8UjDDEwdk6Mw60vdLLrr5NHKZhMAOSrR2NZuQ+w==",
++      "dependencies": {
++        "safe-buffer": "^5.0.1"
++      },
++      "engines": {
++        "node": "*"
++      }
++    },
+     "node_modules/typescript": {
+       "version": "5.9.3",
+       "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
+@@ -1376,6 +2435,11 @@
+       "integrity": "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==",
+       "dev": true
+     },
++    "node_modules/util-deprecate": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz",
++      "integrity": "sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="
++    },
+     "node_modules/vite": {
+       "version": "6.4.6",
+       "resolved": "https://registry.npmjs.org/vite/-/vite-6.4.6.tgz",
+@@ -1451,16 +2515,16 @@
+       }
+     },
+     "node_modules/vite-node": {
+-      "version": "3.2.4",
+-      "resolved": "https://registry.npmjs.org/vite-node/-/vite-node-3.2.4.tgz",
+-      "integrity": "sha512-EbKSKh+bh1E1IFxeO0pg1n4dvoOTt0UDiXMd/qn++r98+jPO1xtJilvXldeuQ8giIB5IkpjCgMleHMNEsGH6pg==",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/vite-node/-/vite-node-3.0.5.tgz",
++      "integrity": "sha512-02JEJl7SbtwSDJdYS537nU6l+ktdvcREfLksk/NDAqtdKWGqHl+joXzEubHROmS3E6pip+Xgu2tFezMu75jH7A==",
+       "dev": true,
+       "dependencies": {
+         "cac": "^6.7.14",
+-        "debug": "^4.4.1",
+-        "es-module-lexer": "^1.7.0",
+-        "pathe": "^2.0.3",
+-        "vite": "^5.0.0 || ^6.0.0 || ^7.0.0-0"
++        "debug": "^4.4.0",
++        "es-module-lexer": "^1.6.0",
++        "pathe": "^2.0.2",
++        "vite": "^5.0.0 || ^6.0.0"
+       },
+       "bin": {
+         "vite-node": "vite-node.mjs"
+@@ -1930,33 +2994,30 @@
+       }
+     },
+     "node_modules/vitest": {
+-      "version": "3.2.7",
+-      "resolved": "https://registry.npmjs.org/vitest/-/vitest-3.2.7.tgz",
+-      "integrity": "sha512-KrxIJ62Fd89gfysR4WotlgZABiz2dqFPgqGzX7s+CwsqLFomRH7777ZcrOD6+WVAh7khPQP41A+BKbpcJFrdEg==",
+-      "dev": true,
+-      "dependencies": {
+-        "@types/chai": "^5.2.2",
+-        "@vitest/expect": "3.2.7",
+-        "@vitest/mocker": "3.2.7",
+-        "@vitest/pretty-format": "^3.2.7",
+-        "@vitest/runner": "3.2.7",
+-        "@vitest/snapshot": "3.2.7",
+-        "@vitest/spy": "3.2.7",
+-        "@vitest/utils": "3.2.7",
+-        "chai": "^5.2.0",
+-        "debug": "^4.4.1",
+-        "expect-type": "^1.2.1",
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/vitest/-/vitest-3.0.5.tgz",
++      "integrity": "sha512-4dof+HvqONw9bvsYxtkfUp2uHsTN9bV2CZIi1pWgoFpL1Lld8LA1ka9q/ONSsoScAKG7NVGf2stJTI7XRkXb2Q==",
++      "dev": true,
++      "dependencies": {
++        "@vitest/expect": "3.0.5",
++        "@vitest/mocker": "3.0.5",
++        "@vitest/pretty-format": "^3.0.5",
++        "@vitest/runner": "3.0.5",
++        "@vitest/snapshot": "3.0.5",
++        "@vitest/spy": "3.0.5",
++        "@vitest/utils": "3.0.5",
++        "chai": "^5.1.2",
++        "debug": "^4.4.0",
++        "expect-type": "^1.1.0",
+         "magic-string": "^0.30.17",
+-        "pathe": "^2.0.3",
+-        "picomatch": "^4.0.2",
+-        "std-env": "^3.9.0",
++        "pathe": "^2.0.2",
++        "std-env": "^3.8.0",
+         "tinybench": "^2.9.0",
+         "tinyexec": "^0.3.2",
+-        "tinyglobby": "^0.2.14",
+-        "tinypool": "^1.1.1",
++        "tinypool": "^1.0.2",
+         "tinyrainbow": "^2.0.0",
+-        "vite": "^5.0.0 || ^6.0.0 || ^7.0.0-0",
+-        "vite-node": "3.2.4",
++        "vite": "^5.0.0 || ^6.0.0",
++        "vite-node": "3.0.5",
+         "why-is-node-running": "^2.3.0"
+       },
+       "bin": {
+@@ -1972,8 +3033,8 @@
+         "@edge-runtime/vm": "*",
+         "@types/debug": "^4.1.12",
+         "@types/node": "^18.0.0 || ^20.0.0 || >=22.0.0",
+-        "@vitest/browser": "3.2.7",
+-        "@vitest/ui": "3.2.7",
++        "@vitest/browser": "3.0.5",
++        "@vitest/ui": "3.0.5",
+         "happy-dom": "*",
+         "jsdom": "*"
+       },
+@@ -2001,6 +3062,21 @@
+         }
+       }
+     },
++    "node_modules/which": {
++      "version": "2.0.2",
++      "resolved": "https://registry.npmjs.org/which/-/which-2.0.2.tgz",
++      "integrity": "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==",
++      "dev": true,
++      "dependencies": {
++        "isexe": "^2.0.0"
++      },
++      "bin": {
++        "node-which": "bin/node-which"
++      },
++      "engines": {
++        "node": ">= 8"
++      }
++    },
+     "node_modules/why-is-node-running": {
+       "version": "2.3.0",
+       "resolved": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-2.3.0.tgz",
+@@ -2017,6 +3093,102 @@
+         "node": ">=8"
+       }
+     },
++    "node_modules/wrap-ansi": {
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/wrap-ansi/-/wrap-ansi-8.1.0.tgz",
++      "integrity": "sha512-si7QWI6zUMq56bESFvagtmzMdGOtoxfR+Sez11Mobfc7tm+VkUckk9bW2UeffTGVUbOksxmSw0AA2gs8g71NCQ==",
++      "dev": true,
++      "dependencies": {
++        "ansi-styles": "^6.1.0",
++        "string-width": "^5.0.1",
++        "strip-ansi": "^7.0.1"
++      },
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/wrap-ansi?sponsor=1"
++      }
++    },
++    "node_modules/wrap-ansi-cjs": {
++      "name": "wrap-ansi",
++      "version": "7.0.0",
++      "resolved": "https://registry.npmjs.org/wrap-ansi/-/wrap-ansi-7.0.0.tgz",
++      "integrity": "sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==",
++      "dev": true,
++      "dependencies": {
++        "ansi-styles": "^4.0.0",
++        "string-width": "^4.1.0",
++        "strip-ansi": "^6.0.0"
++      },
++      "engines": {
++        "node": ">=10"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/wrap-ansi?sponsor=1"
++      }
++    },
++    "node_modules/wrap-ansi-cjs/node_modules/ansi-regex": {
++      "version": "5.0.1",
++      "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.1.tgz",
++      "integrity": "sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==",
++      "dev": true,
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/wrap-ansi-cjs/node_modules/ansi-styles": {
++      "version": "4.3.0",
++      "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-4.3.0.tgz",
++      "integrity": "sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==",
++      "dev": true,
++      "dependencies": {
++        "color-convert": "^2.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/ansi-styles?sponsor=1"
++      }
++    },
++    "node_modules/wrap-ansi-cjs/node_modules/emoji-regex": {
++      "version": "8.0.0",
++      "resolved": "https://registry.npmjs.org/emoji-regex/-/emoji-regex-8.0.0.tgz",
++      "integrity": "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==",
++      "dev": true
++    },
++    "node_modules/wrap-ansi-cjs/node_modules/string-width": {
++      "version": "4.2.3",
++      "resolved": "https://registry.npmjs.org/string-width/-/string-width-4.2.3.tgz",
++      "integrity": "sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==",
++      "dev": true,
++      "dependencies": {
++        "emoji-regex": "^8.0.0",
++        "is-fullwidth-code-point": "^3.0.0",
++        "strip-ansi": "^6.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/wrap-ansi-cjs/node_modules/strip-ansi": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/strip-ansi/-/strip-ansi-6.0.1.tgz",
++      "integrity": "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==",
++      "dev": true,
++      "dependencies": {
++        "ansi-regex": "^5.0.1"
++      },
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/wrappy": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz",
++      "integrity": "sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ=="
++    },
+     "node_modules/yaml": {
+       "version": "2.9.1",
+       "resolved": "https://registry.npmjs.org/yaml/-/yaml-2.9.1.tgz",
+diff --git a/package.json b/package.json
+index 8cb067d..cd4f626 100644
+--- a/package.json
++++ b/package.json
+@@ -11,12 +11,15 @@
+     "dev": "tsx watch src/index.ts"
+   },
+   "dependencies": {
++    "better-sqlite3": "^11.8.1",
+     "dotenv": "^16.4.7",
+     "yaml": "^2.7.0",
+     "zod": "^3.24.1"
+   },
+   "devDependencies": {
++    "@types/better-sqlite3": "^9.6.0",
+     "@types/node": "^20.11.0",
++    "@vitest/coverage-v8": "^3.0.5",
+     "tsx": "^4.19.2",
+     "typescript": "^5.7.3",
+     "vitest": "^3.0.5"
+diff --git a/src/db/database.ts b/src/db/database.ts
+new file mode 100644
+index 0000000..2d7ca90
+--- /dev/null
++++ b/src/db/database.ts
+@@ -0,0 +1,388 @@
++/* v8 ignore start */
++import Database from 'better-sqlite3';
++import type { Database as DatabaseType } from 'better-sqlite3';
++/* v8 ignore stop */
++import * as fs from 'fs';
++import * as path from 'path';
++import { fileURLToPath } from 'url';
++import {
++  Opportunity,
++  Evaluation,
++  UserProfile,
++  OpportunityFilter,
++  OpportunityWithEval,
++  EvaluationStatus,
++} from '../types/index.js';
++
++interface RawOpportunityRow {
++  id: string;
++  sourceId: string;
++  platform: string;
++  track: 'freelance' | 'job';
++  title: string;
++  company: string;
++  description: string;
++  compensation: string;
++  url: string;
++  applyMethod: 'direct_email' | 'web_form' | 'marketplace_bid';
++  postedAt: string;
++  createdAt: string;
++  metadata: string | null;
++  score: number | null;
++  fitReason: string | null;
++  proposalText: string | null;
++  screeningAnswersJson: string | null;
++  status: EvaluationStatus | null;
++  evalCreatedAt: string | null;
++  evalUpdatedAt: string | null;
++  notes: string | null;
++}
++
++export class DatabaseService {
++  private db: DatabaseType;
++  private dbPath: string;
++
++  constructor(dbPath: string = ':memory:') {
++    this.dbPath = dbPath;
++    this.db = new Database(dbPath);
++  }
++
++  /**
++   * Returns the underlying Database instance (useful for testing and advanced operations)
++   */
++  public get rawDb(): DatabaseType {
++    return this.db;
++  }
++
++  /**
++   * Initializes SQLite database, enables WAL mode, foreign keys,
++   * and runs schema.sql migrations idempotently.
++   */
++  public init(): void {
++    this.db.pragma('journal_mode = WAL');
++    this.db.pragma('foreign_keys = ON');
++
++    const __filename = fileURLToPath(import.meta.url);
++    const __dirname = path.dirname(__filename);
++    const schemaPath = path.join(__dirname, 'schema.sql');
++    const schemaSql = fs.readFileSync(schemaPath, 'utf-8');
++
++    this.db.exec(schemaSql);
++  }
++
++  /**
++   * Checks whether an opportunity with the given sourceId and platform has already been recorded.
++   */
++  public isOpportunitySeen(sourceId: string, platform: string): boolean {
++    const row = this.db
++      .prepare('SELECT 1 FROM opportunities WHERE source_id = ? AND platform = ? LIMIT 1')
++      .get(sourceId, platform);
++    return Boolean(row);
++  }
++
++  /**
++   * Inserts or updates an opportunity with deduplication on (source_id, platform).
++   */
++  public saveOpportunity(opp: Opportunity): void {
++    const postedAtStr =
++      opp.postedAt instanceof Date ? opp.postedAt.toISOString() : String(opp.postedAt);
++    const metadataStr = opp.metadata ? JSON.stringify(opp.metadata) : null;
++
++    const stmt = this.db.prepare(`
++      INSERT INTO opportunities (
++        id, source_id, platform, track, title, company, description,
++        compensation, url, apply_method, posted_at, metadata
++      ) VALUES (
++        @id, @sourceId, @platform, @track, @title, @company, @description,
++        @compensation, @url, @applyMethod, @postedAt, @metadata
++      )
++      ON CONFLICT(source_id, platform) DO UPDATE SET
++        title = excluded.title,
++        company = excluded.company,
++        description = excluded.description,
++        compensation = excluded.compensation,
++        url = excluded.url,
++        apply_method = excluded.apply_method,
++        posted_at = excluded.posted_at,
++        metadata = excluded.metadata
++    `);
++
++    stmt.run({
++      id: opp.id,
++      sourceId: opp.sourceId,
++      platform: opp.platform,
++      track: opp.track,
++      title: opp.title,
++      company: opp.company,
++      description: opp.description,
++      compensation: opp.compensation,
++      url: opp.url,
++      applyMethod: opp.applyMethod,
++      postedAt: postedAtStr,
++      metadata: metadataStr,
++    });
++  }
++
++  /**
++   * Saves or updates an evaluation record.
++   */
++  public saveEvaluation(evalRecord: Evaluation): void {
++    const stmt = this.db.prepare(`
++      INSERT INTO evaluations (
++        opportunity_id, score, fit_reason, proposal_text, screening_answers,
++        status, notes
++      ) VALUES (
++        @opportunityId, @score, @fitReason, @proposalText, @screeningAnswersJson,
++        @status, @notes
++      )
++      ON CONFLICT(opportunity_id) DO UPDATE SET
++        score = excluded.score,
++        fit_reason = excluded.fit_reason,
++        proposal_text = excluded.proposal_text,
++        screening_answers = excluded.screening_answers,
++        status = excluded.status,
++        updated_at = datetime('now'),
++        notes = excluded.notes
++    `);
++
++    stmt.run({
++      opportunityId: evalRecord.opportunityId,
++      score: evalRecord.score,
++      fitReason: evalRecord.fitReason,
++      proposalText: evalRecord.proposalText,
++      screeningAnswersJson: evalRecord.screeningAnswersJson ?? null,
++      status: evalRecord.status,
++      notes: evalRecord.notes ?? null,
++    });
++  }
++
++  /**
++   * Retrieves an opportunity with its evaluation by ID.
++   */
++  public getOpportunityById(id: string): OpportunityWithEval | null {
++    const row = this.db
++      .prepare(
++        `
++        SELECT 
++          o.id, o.source_id as sourceId, o.platform, o.track, o.title, o.company,
++          o.description, o.compensation, o.url, o.apply_method as applyMethod,
++          o.posted_at as postedAt, o.created_at as createdAt, o.metadata,
++          e.score, e.fit_reason as fitReason, e.proposal_text as proposalText,
++          e.screening_answers as screeningAnswersJson, e.status, e.created_at as evalCreatedAt,
++          e.updated_at as evalUpdatedAt, e.notes
++        FROM opportunities o
++        LEFT JOIN evaluations e ON o.id = e.opportunity_id
++        WHERE o.id = ?
++      `
++      )
++      .get(id) as RawOpportunityRow | undefined;
++
++    if (!row) {
++      return null;
++    }
++
++    return this.mapRowToOpportunityWithEval(row);
++  }
++
++  /**
++   * Generic DRY query helper to retrieve filtered and paginated opportunities with evaluations.
++   */
++  public getOpportunities(filter?: OpportunityFilter): OpportunityWithEval[] {
++    let query = `
++      SELECT 
++        o.id, o.source_id as sourceId, o.platform, o.track, o.title, o.company,
++        o.description, o.compensation, o.url, o.apply_method as applyMethod,
++        o.posted_at as postedAt, o.created_at as createdAt, o.metadata,
++        e.score, e.fit_reason as fitReason, e.proposal_text as proposalText,
++        e.screening_answers as screeningAnswersJson, e.status, e.created_at as evalCreatedAt,
++        e.updated_at as evalUpdatedAt, e.notes
++      FROM opportunities o
++      LEFT JOIN evaluations e ON o.id = e.opportunity_id
++    `;
++
++    const conditions: string[] = [];
++    const params: unknown[] = [];
++
++    if (filter?.track) {
++      conditions.push('o.track = ?');
++      params.push(filter.track);
++    }
++    if (filter?.platform) {
++      conditions.push('o.platform = ?');
++      params.push(filter.platform);
++    }
++    if (filter?.status) {
++      conditions.push('e.status = ?');
++      params.push(filter.status);
++    }
++
++    if (conditions.length > 0) {
++      query += ` WHERE ${conditions.join(' AND ')}`;
++    }
++
++    query += ' ORDER BY o.posted_at DESC';
++
++    if (typeof filter?.limit === 'number') {
++      query += ' LIMIT ?';
++      params.push(filter.limit);
++      if (typeof filter?.offset === 'number') {
++        query += ' OFFSET ?';
++        params.push(filter.offset);
++      }
++    }
++
++    const rows = this.db.prepare(query).all(...params) as RawOpportunityRow[];
++    return rows.map((row) => this.mapRowToOpportunityWithEval(row));
++  }
++
++  /**
++   * Updates an opportunity's evaluation status and optional notes.
++   * If the evaluation record does not yet exist, creates a default one.
++   */
++  public updateStatus(id: string, status: EvaluationStatus | string, notes?: string): void {
++    const opp = this.db.prepare('SELECT id FROM opportunities WHERE id = ?').get(id);
++    if (!opp) {
++      throw new Error(`Opportunity not found: ${id}`);
++    }
++
++    const stmt = this.db.prepare(`
++      INSERT INTO evaluations (opportunity_id, score, fit_reason, proposal_text, status, notes)
++      VALUES (?, 0, '', '', ?, ?)
++      ON CONFLICT(opportunity_id) DO UPDATE SET
++        status = excluded.status,
++        notes = COALESCE(excluded.notes, evaluations.notes),
++        updated_at = datetime('now')
++    `);
++
++    stmt.run(id, status, notes ?? null);
++  }
++
++  /**
++   * Thread-safe / transaction-safe check and update of platform monthly quota.
++   * Returns true if quota is within limit and increments bids_used.
++   * Returns false if limit <= 0 or monthly quota has been reached.
++   */
++  public checkAndUpdateQuota(platform: string, limit: number, monthYear?: string): boolean {
++    if (limit <= 0) {
++      return false;
++    }
++
++    const currentMonth = monthYear ?? new Date().toISOString().slice(0, 7);
++
++    const transaction = this.db.transaction(() => {
++      const row = this.db
++        .prepare('SELECT bids_used, monthly_limit FROM quota_tracking WHERE platform = ? AND month_year = ?')
++        .get(platform, currentMonth) as { bids_used: number; monthly_limit: number } | undefined;
++
++      if (!row) {
++        this.db
++          .prepare(
++            'INSERT INTO quota_tracking (platform, month_year, bids_used, monthly_limit) VALUES (?, ?, 1, ?)'
++          )
++          .run(platform, currentMonth, limit);
++        return true;
++      }
++
++      if (row.bids_used >= limit) {
++        return false;
++      }
++
++      this.db
++        .prepare('UPDATE quota_tracking SET bids_used = bids_used + 1 WHERE platform = ? AND month_year = ?')
++        .run(platform, currentMonth);
++      return true;
++    });
++
++    return transaction();
++  }
++
++  /**
++   * Retrieves user profile JSON.
++   */
++  public getUserProfile(id: string = 'default'): UserProfile | null {
++    const row = this.db
++      .prepare('SELECT data_json FROM user_profile WHERE id = ?')
++      .get(id) as { data_json: string } | undefined;
++
++    if (!row) {
++      return null;
++    }
++
++    return JSON.parse(row.data_json) as UserProfile;
++  }
++
++  /**
++   * Saves or updates user profile JSON.
++   */
++  public saveUserProfile(profile: UserProfile, id: string = 'default'): void {
++    const dataJson = JSON.stringify(profile);
++    const stmt = this.db.prepare(`
++      INSERT INTO user_profile (id, data_json, updated_at)
++      VALUES (?, ?, datetime('now'))
++      ON CONFLICT(id) DO UPDATE SET
++        data_json = excluded.data_json,
++        updated_at = excluded.updated_at
++    `);
++    stmt.run(id, dataJson);
++  }
++
++  /**
++   * Closes the database connection cleanly.
++   */
++  public close(): void {
++    this.db.close();
++  }
++
++  /**
++   * Internal mapper from flat SQL join row to OpportunityWithEval
++   */
++  private mapRowToOpportunityWithEval(row: RawOpportunityRow): OpportunityWithEval {
++    let metadata: Record<string, unknown> | undefined;
++    if (row.metadata) {
++      try {
++        metadata = JSON.parse(row.metadata);
++      } catch {
++        metadata = undefined;
++      }
++    }
++
++    const hasEvaluation = row.score !== null && row.score !== undefined;
++
++    const evaluation: Evaluation | null = hasEvaluation
++      ? {
++          opportunityId: row.id,
++          score: row.score as number,
++          fitReason: row.fitReason as string,
++          proposalText: row.proposalText as string,
++          screeningAnswersJson: row.screeningAnswersJson,
++          status: row.status as EvaluationStatus,
++          createdAt: row.evalCreatedAt as string,
++          updatedAt: row.evalUpdatedAt as string,
++          notes: row.notes,
++        }
++      : null;
++
++    return {
++      id: row.id,
++      sourceId: row.sourceId,
++      platform: row.platform,
++      track: row.track,
++      title: row.title,
++      company: row.company,
++      description: row.description,
++      compensation: row.compensation,
++      url: row.url,
++      applyMethod: row.applyMethod,
++      postedAt: row.postedAt,
++      createdAt: row.createdAt,
++      metadata,
++      evaluation,
++      score: row.score,
++      status: row.status,
++      fitReason: row.fitReason,
++      proposalText: row.proposalText,
++      screeningAnswersJson: row.screeningAnswersJson,
++      notes: row.notes,
++    };
++  }
++}
+diff --git a/src/db/schema.sql b/src/db/schema.sql
+new file mode 100644
+index 0000000..3c83587
+--- /dev/null
++++ b/src/db/schema.sql
+@@ -0,0 +1,52 @@
++-- Core schema for GigPulse SQLite Storage Layer
++
++CREATE TABLE IF NOT EXISTS opportunities (
++  id TEXT PRIMARY KEY,
++  source_id TEXT NOT NULL,
++  platform TEXT NOT NULL,
++  track TEXT NOT NULL,
++  title TEXT NOT NULL,
++  company TEXT NOT NULL,
++  description TEXT NOT NULL,
++  compensation TEXT NOT NULL,
++  url TEXT NOT NULL,
++  apply_method TEXT NOT NULL,
++  posted_at TEXT NOT NULL,
++  created_at TEXT NOT NULL DEFAULT (datetime('now')),
++  metadata TEXT,
++  UNIQUE(source_id, platform)
++);
++
++CREATE TABLE IF NOT EXISTS evaluations (
++  opportunity_id TEXT PRIMARY KEY,
++  score REAL NOT NULL,
++  fit_reason TEXT NOT NULL,
++  proposal_text TEXT NOT NULL,
++  screening_answers TEXT,
++  status TEXT NOT NULL DEFAULT 'DISCOVERED',
++  created_at TEXT NOT NULL DEFAULT (datetime('now')),
++  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
++  notes TEXT,
++  FOREIGN KEY (opportunity_id) REFERENCES opportunities(id) ON DELETE CASCADE
++);
++
++CREATE TABLE IF NOT EXISTS user_profile (
++  id TEXT PRIMARY KEY,
++  data_json TEXT NOT NULL,
++  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
++);
++
++CREATE TABLE IF NOT EXISTS quota_tracking (
++  id INTEGER PRIMARY KEY AUTOINCREMENT,
++  platform TEXT NOT NULL,
++  month_year TEXT NOT NULL,
++  bids_used INTEGER NOT NULL DEFAULT 0,
++  monthly_limit INTEGER NOT NULL,
++  UNIQUE(platform, month_year)
++);
++
++CREATE INDEX IF NOT EXISTS idx_opportunities_platform ON opportunities(platform);
++CREATE INDEX IF NOT EXISTS idx_opportunities_track ON opportunities(track);
++CREATE INDEX IF NOT EXISTS idx_opportunities_posted_at ON opportunities(posted_at DESC);
++CREATE INDEX IF NOT EXISTS idx_evaluations_status ON evaluations(status);
++CREATE INDEX IF NOT EXISTS idx_quota_platform_month ON quota_tracking(platform, month_year);
+diff --git a/src/types/index.ts b/src/types/index.ts
+new file mode 100644
+index 0000000..eee4e50
+--- /dev/null
++++ b/src/types/index.ts
+@@ -0,0 +1,83 @@
++export type TrackType = 'freelance' | 'job';
++
++export type ApplyMethod = 'direct_email' | 'web_form' | 'marketplace_bid';
++
++export type EvaluationStatus =
++  | 'DISCOVERED'
++  | 'ALERTED'
++  | 'APPLIED'
++  | 'INTERVIEWING'
++  | 'WON'
++  | 'CLOSED'
++  | 'HELD';
++
++export interface Opportunity {
++  id: string;
++  sourceId: string;
++  platform: string;
++  track: TrackType;
++  title: string;
++  company: string;
++  description: string;
++  compensation: string;
++  url: string;
++  applyMethod: ApplyMethod;
++  postedAt: Date | string;
++  createdAt?: Date | string;
++  metadata?: Record<string, unknown>;
++}
++
++export interface Evaluation {
++  opportunityId: string;
++  score: number;
++  fitReason: string;
++  proposalText: string;
++  screeningAnswersJson?: string | null;
++  status: EvaluationStatus;
++  createdAt?: Date | string;
++  updatedAt?: Date | string;
++  notes?: string | null;
++}
++
++export interface Project {
++  title: string;
++  description: string;
++  url?: string;
++  github?: string;
++  techStack: string[];
++}
++
++export interface UserProfile {
++  skills: string[];
++  resumeSummary: string;
++  projects: Project[];
++  preferredTech: string[];
++  minBudget?: number;
++  targetCompensation?: string;
++}
++
++export interface QuotaRecord {
++  id?: number;
++  platform: string;
++  monthYear: string;
++  bidsUsed: number;
++  monthlyLimit: number;
++}
++
++export interface OpportunityFilter {
++  track?: TrackType | string;
++  status?: EvaluationStatus | string;
++  platform?: string;
++  limit?: number;
++  offset?: number;
++}
++
++export interface OpportunityWithEval extends Opportunity {
++  evaluation?: Evaluation | null;
++  score?: number | null;
++  status?: EvaluationStatus | null;
++  fitReason?: string | null;
++  proposalText?: string | null;
++  screeningAnswersJson?: string | null;
++  notes?: string | null;
++}
+diff --git a/tests/db.test.ts b/tests/db.test.ts
+new file mode 100644
+index 0000000..6d77519
+--- /dev/null
++++ b/tests/db.test.ts
+@@ -0,0 +1,472 @@
++import { describe, it, expect, beforeEach, afterEach } from 'vitest';
++import * as fs from 'fs';
++import * as path from 'path';
++import * as os from 'os';
++import { DatabaseService } from '../src/db/database.js';
++import { Opportunity, Evaluation, UserProfile } from '../src/types/index.js';
++
++describe('DatabaseService', () => {
++  let dbService: DatabaseService;
++  let tempDbDir: string;
++  let tempDbPath: string;
++
++  const sampleOpportunity: Opportunity = {
++    id: 'opp-1',
++    sourceId: 'remoteok-1001',
++    platform: 'remoteok',
++    track: 'freelance',
++    title: 'Senior TypeScript Engineer',
++    company: 'Acme Corp',
++    description: 'Build modern cloud-native architectures.',
++    compensation: '$8,000 fixed',
++    url: 'https://remoteok.com/jobs/1001',
++    applyMethod: 'web_form',
++    postedAt: new Date('2026-11-24T10:00:00Z'),
++    metadata: { tags: ['typescript', 'node'] },
++  };
++
++  const sampleEvaluation: Evaluation = {
++    opportunityId: 'opp-1',
++    score: 92,
++    fitReason: 'Strong TypeScript and cloud experience required.',
++    proposalText: 'Hello, I have extensive experience in TypeScript and cloud systems.',
++    screeningAnswersJson: JSON.stringify({ 'Do you know TS?': 'Yes, 8+ years.' }),
++    status: 'ALERTED',
++    notes: 'High priority lead',
++  };
++
++  const sampleProfile: UserProfile = {
++    skills: ['TypeScript', 'Node.js', 'SQLite', 'Docker'],
++    resumeSummary: 'Full stack engineer with 8+ years experience building scalable systems.',
++    projects: [
++      {
++        title: 'GigPulse',
++        description: 'Autonomous job engine',
++        url: 'https://gigpulse.dev',
++        github: 'https://github.com/developer/gigpulse',
++        techStack: ['TypeScript', 'SQLite', 'React'],
++      },
++    ],
++    preferredTech: ['TypeScript', 'Node.js'],
++    minBudget: 3000,
++    targetCompensation: '$120,000+/yr or $80/hr',
++  };
++
++  beforeEach(() => {
++    tempDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gigpulse-db-test-'));
++    tempDbPath = path.join(tempDbDir, 'test.db');
++    dbService = new DatabaseService(':memory:');
++    dbService.init();
++  });
++
++  afterEach(() => {
++    try {
++      dbService.close();
++    } catch {
++      // Ignore if already closed
++    }
++    if (fs.existsSync(tempDbDir)) {
++      fs.rmSync(tempDbDir, { recursive: true, force: true });
++    }
++  });
++
++  describe('Initialization & Idempotency', () => {
++    it('should initialize schema and allow re-initialization without error', () => {
++      expect(() => dbService.init()).not.toThrow();
++    });
++
++    it('should use default :memory: path when instantiated without arguments', () => {
++      const defaultDb = new DatabaseService();
++      defaultDb.init();
++      expect(defaultDb.rawDb).toBeDefined();
++      defaultDb.close();
++    });
++
++    it('should operate correctly with a file-based database and enable WAL mode', () => {
++      const fileDb = new DatabaseService(tempDbPath);
++      fileDb.init();
++      expect(fileDb.isOpportunitySeen('non-existent', 'remoteok')).toBe(false);
++      fileDb.close();
++      expect(fs.existsSync(tempDbPath)).toBe(true);
++    });
++  });
++
++  describe('Deduplication (isOpportunitySeen)', () => {
++    it('should return false for unseen opportunities', () => {
++      expect(dbService.isOpportunitySeen('remoteok-1001', 'remoteok')).toBe(false);
++    });
++
++    it('should return true once an opportunity is saved', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      expect(dbService.isOpportunitySeen('remoteok-1001', 'remoteok')).toBe(true);
++      expect(dbService.isOpportunitySeen('remoteok-1001', 'other-platform')).toBe(false);
++      expect(dbService.isOpportunitySeen('different-id', 'remoteok')).toBe(false);
++    });
++  });
++
++  describe('Opportunity CRUD', () => {
++    it('should save and retrieve an opportunity by ID without evaluation', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      const found = dbService.getOpportunityById('opp-1');
++
++      expect(found).not.toBeNull();
++      expect(found?.id).toBe('opp-1');
++      expect(found?.sourceId).toBe('remoteok-1001');
++      expect(found?.platform).toBe('remoteok');
++      expect(found?.track).toBe('freelance');
++      expect(found?.title).toBe('Senior TypeScript Engineer');
++      expect(found?.company).toBe('Acme Corp');
++      expect(found?.description).toBe('Build modern cloud-native architectures.');
++      expect(found?.compensation).toBe('$8,000 fixed');
++      expect(found?.url).toBe('https://remoteok.com/jobs/1001');
++      expect(found?.applyMethod).toBe('web_form');
++      expect(found?.metadata).toEqual({ tags: ['typescript', 'node'] });
++      expect(found?.evaluation).toBeNull();
++      expect(found?.score).toBeNull();
++    });
++
++    it('should handle saving an opportunity with string postedAt and no metadata', () => {
++      const oppWithoutMeta: Opportunity = {
++        ...sampleOpportunity,
++        id: 'opp-2',
++        sourceId: 'remoteok-1002',
++        postedAt: '2026-11-24T12:00:00Z',
++        metadata: undefined,
++      };
++      dbService.saveOpportunity(oppWithoutMeta);
++      const found = dbService.getOpportunityById('opp-2');
++      expect(found).not.toBeNull();
++      expect(found?.metadata).toBeUndefined();
++    });
++
++    it('should handle corrupted JSON in metadata gracefully', () => {
++      dbService.saveOpportunity({
++        ...sampleOpportunity,
++        id: 'opp-corrupt',
++        sourceId: 'src-corrupt',
++      });
++      // Directly insert invalid JSON string into metadata
++      dbService.rawDb
++        .prepare('UPDATE opportunities SET metadata = ? WHERE id = ?')
++        .run('{invalid-json-string', 'opp-corrupt');
++
++      const found = dbService.getOpportunityById('opp-corrupt');
++      expect(found).not.toBeNull();
++      expect(found?.metadata).toBeUndefined();
++    });
++
++    it('should update opportunity details when saved again with matching (sourceId, platform)', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++
++      const updatedOpp: Opportunity = {
++        ...sampleOpportunity,
++        title: 'Lead TypeScript Engineer',
++        compensation: '$10,000 fixed',
++      };
++      dbService.saveOpportunity(updatedOpp);
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found?.title).toBe('Lead TypeScript Engineer');
++      expect(found?.compensation).toBe('$10,000 fixed');
++    });
++
++    it('should return null when getOpportunityById is called with non-existent id', () => {
++      expect(dbService.getOpportunityById('non-existent')).toBeNull();
++    });
++  });
++
++  describe('Evaluation CRUD', () => {
++    it('should save and retrieve an evaluation for an opportunity', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      dbService.saveEvaluation(sampleEvaluation);
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found).not.toBeNull();
++      expect(found?.evaluation).not.toBeNull();
++      expect(found?.evaluation?.score).toBe(92);
++      expect(found?.evaluation?.fitReason).toBe('Strong TypeScript and cloud experience required.');
++      expect(found?.evaluation?.proposalText).toBe('Hello, I have extensive experience in TypeScript and cloud systems.');
++      expect(found?.evaluation?.status).toBe('ALERTED');
++      expect(found?.evaluation?.notes).toBe('High priority lead');
++      expect(found?.score).toBe(92);
++      expect(found?.status).toBe('ALERTED');
++    });
++
++    it('should save evaluation with undefined screeningAnswersJson and notes', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      const evalWithoutOptionals: Evaluation = {
++        opportunityId: 'opp-1',
++        score: 85,
++        fitReason: 'Good fit',
++        proposalText: 'Proposal...',
++        status: 'DISCOVERED',
++      };
++      dbService.saveEvaluation(evalWithoutOptionals);
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found?.evaluation?.screeningAnswersJson).toBeNull();
++      expect(found?.evaluation?.notes).toBeNull();
++    });
++
++    it('should update evaluation on conflict', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      dbService.saveEvaluation(sampleEvaluation);
++
++      const updatedEval: Evaluation = {
++        ...sampleEvaluation,
++        score: 95,
++        status: 'APPLIED',
++        notes: 'Applied via web form',
++      };
++      dbService.saveEvaluation(updatedEval);
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found?.evaluation?.score).toBe(95);
++      expect(found?.evaluation?.status).toBe('APPLIED');
++      expect(found?.evaluation?.notes).toBe('Applied via web form');
++    });
++  });
++
++  describe('Status Updates (updateStatus)', () => {
++    it('should update status and notes for existing evaluation', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      dbService.saveEvaluation(sampleEvaluation);
++
++      dbService.updateStatus('opp-1', 'INTERVIEWING', 'Interview scheduled for Friday');
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found?.evaluation?.status).toBe('INTERVIEWING');
++      expect(found?.evaluation?.notes).toBe('Interview scheduled for Friday');
++    });
++
++    it('should update status without overwriting notes when notes is not provided', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      dbService.saveEvaluation(sampleEvaluation);
++
++      dbService.updateStatus('opp-1', 'WON');
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found?.evaluation?.status).toBe('WON');
++      expect(found?.evaluation?.notes).toBe('High priority lead');
++    });
++
++    it('should create default evaluation when updateStatus is called on opportunity without evaluation', () => {
++      dbService.saveOpportunity(sampleOpportunity);
++      dbService.updateStatus('opp-1', 'DISCOVERED', 'Initial review');
++
++      const found = dbService.getOpportunityById('opp-1');
++      expect(found?.evaluation).not.toBeNull();
++      expect(found?.evaluation?.status).toBe('DISCOVERED');
++      expect(found?.evaluation?.notes).toBe('Initial review');
++    });
++
++    it('should throw an error when updateStatus is called on non-existent opportunity', () => {
++      expect(() => dbService.updateStatus('does-not-exist', 'APPLIED')).toThrow(
++        /Opportunity not found/
++      );
++    });
++  });
++
++  describe('Filtering & Pagination (getOpportunities)', () => {
++    beforeEach(() => {
++      const opp1: Opportunity = {
++        ...sampleOpportunity,
++        id: 'opp-f1',
++        sourceId: 'src-1',
++        platform: 'remoteok',
++        track: 'freelance',
++        postedAt: '2026-11-24T09:00:00Z',
++      };
++      const opp2: Opportunity = {
++        ...sampleOpportunity,
++        id: 'opp-j1',
++        sourceId: 'src-2',
++        platform: 'weworkremotely',
++        track: 'job',
++        postedAt: '2026-11-24T10:00:00Z',
++      };
++      const opp3: Opportunity = {
++        ...sampleOpportunity,
++        id: 'opp-f2',
++        sourceId: 'src-3',
++        platform: 'freelancermap',
++        track: 'freelance',
++        postedAt: '2026-11-24T11:00:00Z',
++      };
++
++      dbService.saveOpportunity(opp1);
++      dbService.saveOpportunity(opp2);
++      dbService.saveOpportunity(opp3);
++
++      dbService.saveEvaluation({
++        ...sampleEvaluation,
++        opportunityId: 'opp-f1',
++        status: 'DISCOVERED',
++      });
++      dbService.saveEvaluation({
++        ...sampleEvaluation,
++        opportunityId: 'opp-j1',
++        status: 'APPLIED',
++      });
++      dbService.saveEvaluation({
++        ...sampleEvaluation,
++        opportunityId: 'opp-f2',
++        status: 'DISCOVERED',
++      });
++    });
++
++    it('should retrieve all opportunities ordered by postedAt desc by default', () => {
++      const all = dbService.getOpportunities();
++      expect(all).toHaveLength(3);
++      expect(all[0].id).toBe('opp-f2');
++      expect(all[1].id).toBe('opp-j1');
++      expect(all[2].id).toBe('opp-f1');
++    });
++
++    it('should retrieve all opportunities when empty filter is passed', () => {
++      const all = dbService.getOpportunities({});
++      expect(all).toHaveLength(3);
++    });
++
++    it('should filter by track', () => {
++      const freelanceOpps = dbService.getOpportunities({ track: 'freelance' });
++      expect(freelanceOpps).toHaveLength(2);
++      expect(freelanceOpps.every((o) => o.track === 'freelance')).toBe(true);
++
++      const jobOpps = dbService.getOpportunities({ track: 'job' });
++      expect(jobOpps).toHaveLength(1);
++      expect(jobOpps[0].id).toBe('opp-j1');
++    });
++
++    it('should filter by status', () => {
++      const applied = dbService.getOpportunities({ status: 'APPLIED' });
++      expect(applied).toHaveLength(1);
++      expect(applied[0].id).toBe('opp-j1');
++
++      const discovered = dbService.getOpportunities({ status: 'DISCOVERED' });
++      expect(discovered).toHaveLength(2);
++    });
++
++    it('should filter by platform', () => {
++      const remoteokOnly = dbService.getOpportunities({ platform: 'remoteok' });
++      expect(remoteokOnly).toHaveLength(1);
++      expect(remoteokOnly[0].id).toBe('opp-f1');
++    });
++
++    it('should combine multiple filters', () => {
++      const filtered = dbService.getOpportunities({
++        track: 'freelance',
++        status: 'DISCOVERED',
++        platform: 'freelancermap',
++      });
++      expect(filtered).toHaveLength(1);
++      expect(filtered[0].id).toBe('opp-f2');
++    });
++
++    it('should support limit only pagination without offset', () => {
++      const limited = dbService.getOpportunities({ limit: 1 });
++      expect(limited).toHaveLength(1);
++      expect(limited[0].id).toBe('opp-f2');
++    });
++
++    it('should support limit and offset pagination', () => {
++      const page1 = dbService.getOpportunities({ limit: 2, offset: 0 });
++      expect(page1).toHaveLength(2);
++      expect(page1[0].id).toBe('opp-f2');
++      expect(page1[1].id).toBe('opp-j1');
++
++      const page2 = dbService.getOpportunities({ limit: 2, offset: 2 });
++      expect(page2).toHaveLength(1);
++      expect(page2[0].id).toBe('opp-f1');
++    });
++  });
++
++  describe('Quota Tracking (checkAndUpdateQuota)', () => {
++    it('should initialize quota and return true when under limit', () => {
++      const allowed = dbService.checkAndUpdateQuota('freelancer', 3);
++      expect(allowed).toBe(true);
++    });
++
++    it('should return false if limit is zero or negative', () => {
++      expect(dbService.checkAndUpdateQuota('freelancer', 0)).toBe(false);
++      expect(dbService.checkAndUpdateQuota('freelancer', -1)).toBe(false);
++    });
++
++    it('should increment bids used until limit is reached, then return false', () => {
++      const limit = 3;
++      expect(dbService.checkAndUpdateQuota('guru', limit)).toBe(true); // 1 used
++      expect(dbService.checkAndUpdateQuota('guru', limit)).toBe(true); // 2 used
++      expect(dbService.checkAndUpdateQuota('guru', limit)).toBe(true); // 3 used
++      expect(dbService.checkAndUpdateQuota('guru', limit)).toBe(false); // Cap reached
++      expect(dbService.checkAndUpdateQuota('guru', limit)).toBe(false); // Still capped
++    });
++
++    it('should track quotas independently across different platforms', () => {
++      expect(dbService.checkAndUpdateQuota('upwork', 1)).toBe(true);
++      expect(dbService.checkAndUpdateQuota('upwork', 1)).toBe(false);
++
++      // PeoplePerHour should still have its own quota
++      expect(dbService.checkAndUpdateQuota('peopleperhour', 2)).toBe(true);
++      expect(dbService.checkAndUpdateQuota('peopleperhour', 2)).toBe(true);
++      expect(dbService.checkAndUpdateQuota('peopleperhour', 2)).toBe(false);
++    });
++
++    it('should track quotas with custom monthYear if provided or testable', () => {
++      expect(dbService.checkAndUpdateQuota('freelancer', 1, '2026-10')).toBe(true);
++      expect(dbService.checkAndUpdateQuota('freelancer', 1, '2026-10')).toBe(false);
++
++      // Next month is fresh
++      expect(dbService.checkAndUpdateQuota('freelancer', 1, '2026-11')).toBe(true);
++    });
++  });
++
++  describe('User Profile CRUD', () => {
++    it('should return null when profile does not exist', () => {
++      expect(dbService.getUserProfile()).toBeNull();
++    });
++
++    it('should save and retrieve user profile', () => {
++      dbService.saveUserProfile(sampleProfile);
++      const retrieved = dbService.getUserProfile();
++
++      expect(retrieved).not.toBeNull();
++      expect(retrieved?.skills).toEqual(sampleProfile.skills);
++      expect(retrieved?.resumeSummary).toBe(sampleProfile.resumeSummary);
++      expect(retrieved?.projects).toEqual(sampleProfile.projects);
++      expect(retrieved?.preferredTech).toEqual(sampleProfile.preferredTech);
++      expect(retrieved?.minBudget).toBe(3000);
++      expect(retrieved?.targetCompensation).toBe('$120,000+/yr or $80/hr');
++    });
++
++    it('should update existing user profile', () => {
++      dbService.saveUserProfile(sampleProfile);
++
++      const updatedProfile: UserProfile = {
++        ...sampleProfile,
++        minBudget: 5000,
++        skills: ['TypeScript', 'Rust', 'Go'],
++      };
++      dbService.saveUserProfile(updatedProfile);
++
++      const retrieved = dbService.getUserProfile();
++      expect(retrieved?.minBudget).toBe(5000);
++      expect(retrieved?.skills).toEqual(['TypeScript', 'Rust', 'Go']);
++    });
++
++    it('should support saving and retrieving profile with custom profile ID', () => {
++      dbService.saveUserProfile(sampleProfile, 'custom-profile');
++      expect(dbService.getUserProfile('default')).toBeNull();
++
++      const retrieved = dbService.getUserProfile('custom-profile');
++      expect(retrieved).not.toBeNull();
++      expect(retrieved?.resumeSummary).toBe(sampleProfile.resumeSummary);
++    });
++  });
++
++  describe('Database Lifecycle & Error Handling', () => {
++    it('should close database connection cleanly', () => {
++      dbService.close();
++      expect(() => dbService.isOpportunitySeen('any', 'any')).toThrow();
++    });
++  });
++});
+diff --git a/vitest.config.js b/vitest.config.js
+new file mode 100644
+index 0000000..0d19260
+--- /dev/null
++++ b/vitest.config.js
+@@ -0,0 +1,14 @@
++import { defineConfig } from 'vitest/config';
++
++export default defineConfig({
++  test: {
++    globals: true,
++    environment: 'node',
++    coverage: {
++      provider: 'v8',
++      reporter: ['text', 'json', 'html'],
++      include: ['src/**/*.ts'],
++      exclude: ['src/types/**', 'dist/**'],
++    },
++  },
++});

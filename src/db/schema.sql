@@ -45,8 +45,15 @@ CREATE TABLE IF NOT EXISTS quota_tracking (
   UNIQUE(platform, month_year)
 );
 
+CREATE TABLE IF NOT EXISTS daily_outreach (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  outreach_date TEXT UNIQUE NOT NULL,
+  emails_sent INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_opportunities_platform ON opportunities(platform);
 CREATE INDEX IF NOT EXISTS idx_opportunities_track ON opportunities(track);
 CREATE INDEX IF NOT EXISTS idx_opportunities_posted_at ON opportunities(posted_at DESC);
 CREATE INDEX IF NOT EXISTS idx_evaluations_status ON evaluations(status);
 CREATE INDEX IF NOT EXISTS idx_quota_platform_month ON quota_tracking(platform, month_year);
+CREATE INDEX IF NOT EXISTS idx_daily_outreach_date ON daily_outreach(outreach_date);

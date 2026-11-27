@@ -46,6 +46,16 @@ function createMockConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       minBudget: 100,
       bannedKeywords: [],
     },
+    localOutreach: {
+      enabled: false,
+      cities: [],
+      categories: [],
+      maxDailyEmails: 20,
+      searchRadiusKm: 15,
+      senderName: 'Freelance Web Specialist',
+      physicalAddress: 'Remote',
+      pollIntervalMs: 21600000,
+    },
     ...overrides,
   };
 }

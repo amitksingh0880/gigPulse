@@ -1,6 +1,6 @@
 import type { LLMConfig } from '../config/schema.js';
 
-export type TrackType = 'freelance' | 'job';
+export type TrackType = 'freelance' | 'job' | 'local_lead';
 
 export type ApplyMethod = 'direct_email' | 'web_form' | 'marketplace_bid';
 
@@ -108,4 +108,21 @@ export interface ExecutionBridge {
   apply: ExecutionBridgeCallback;
 }
 
-export type { LLMConfig, AppConfig, SMTPConfig } from '../config/schema.js';
+export interface LeadOpportunityMetadata {
+  phone?: string;
+  address?: string;
+  city?: string;
+  website?: string;
+  email?: string;
+  category?: string;
+  auditNotes?: string[];
+  hasWebsite?: boolean;
+  isHttps?: boolean;
+  isMobileResponsive?: boolean;
+  latencyMs?: number;
+  auditStatus?: 'GREENFIELD' | 'NEEDS_REDESIGN' | 'HEALTHY_SKIPPED' | string;
+  subject?: string;
+  [key: string]: unknown;
+}
+
+export type { LLMConfig, AppConfig, SMTPConfig, LocalOutreachConfig } from '../config/schema.js';

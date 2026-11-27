@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { DatabaseService } from '../src/db/database.js';
-import { Opportunity, Evaluation, UserProfile } from '../src/types/index.js';
+import { Opportunity, Evaluation, UserProfile, LeadOpportunityMetadata } from '../src/types/index.js';
 
 describe('DatabaseService', () => {
   let dbService: DatabaseService;
@@ -173,6 +173,46 @@ describe('DatabaseService', () => {
     it('should return null when getOpportunityById is called with non-existent id', () => {
       expect(dbService.getOpportunityById('non-existent')).toBeNull();
     });
+
+    it('should save and retrieve a local_lead opportunity with LeadOpportunityMetadata', () => {
+      const localLeadMeta: LeadOpportunityMetadata = {
+        phone: '+1-555-0199',
+        address: '100 Main St',
+        city: 'Denver',
+        website: 'http://example-dentist.com',
+        email: 'info@example-dentist.com',
+        category: 'dentist',
+        auditNotes: ['No mobile viewport detected', 'HTTP only, insecure'],
+        hasWebsite: true,
+        isHttps: false,
+        isMobileResponsive: false,
+        latencyMs: 1200,
+        auditStatus: 'NEEDS_REDESIGN',
+        subject: 'Mobile usability improvements for Acme Dental',
+      };
+
+      const localLead: Opportunity = {
+        id: 'opp-local-1',
+        sourceId: 'osm-node-12345',
+        platform: 'overpass',
+        track: 'local_lead',
+        title: 'Acme Dental Clinic',
+        company: 'Acme Dental',
+        description: 'Local dental clinic in Denver',
+        compensation: 'N/A',
+        url: 'http://example-dentist.com',
+        applyMethod: 'direct_email',
+        postedAt: new Date('2026-11-27T10:00:00Z'),
+        metadata: localLeadMeta,
+      };
+
+      dbService.saveOpportunity(localLead);
+      const found = dbService.getOpportunityById('opp-local-1');
+
+      expect(found).not.toBeNull();
+      expect(found?.track).toBe('local_lead');
+      expect(found?.metadata).toEqual(localLeadMeta);
+    });
   });
 
   describe('Evaluation CRUD', () => {
@@ -336,6 +376,19 @@ describe('DatabaseService', () => {
       const jobOpps = dbService.getOpportunities({ track: 'job' });
       expect(jobOpps).toHaveLength(1);
       expect(jobOpps[0].id).toBe('opp-j1');
+
+      const localLeadOpp: Opportunity = {
+        ...sampleOpportunity,
+        id: 'opp-l1',
+        sourceId: 'src-local-99',
+        platform: 'overpass',
+        track: 'local_lead',
+        postedAt: '2026-11-24T12:00:00Z',
+      };
+      dbService.saveOpportunity(localLeadOpp);
+      const localOpps = dbService.getOpportunities({ track: 'local_lead' });
+      expect(localOpps).toHaveLength(1);
+      expect(localOpps[0].id).toBe('opp-l1');
     });
 
     it('should filter by status', () => {
@@ -460,6 +513,35 @@ describe('DatabaseService', () => {
       const retrieved = dbService.getUserProfile('custom-profile');
       expect(retrieved).not.toBeNull();
       expect(retrieved?.resumeSummary).toBe(sampleProfile.resumeSummary);
+    });
+  });
+
+  describe('Daily Outreach Counter Tracking (getDailyOutreachCount & incrementDailyOutreachCount)', () => {
+    it('should return 0 when no emails have been sent on a date', () => {
+      const count = dbService.getDailyOutreachCount('2026-11-27');
+      expect(count).toBe(0);
+    });
+
+    it('should initialize to 1 when incrementDailyOutreachCount is first called for a date', () => {
+      dbService.incrementDailyOutreachCount('2026-11-27');
+      expect(dbService.getDailyOutreachCount('2026-11-27')).toBe(1);
+    });
+
+    it('should increment count monotonically on subsequent calls', () => {
+      dbService.incrementDailyOutreachCount('2026-11-27');
+      dbService.incrementDailyOutreachCount('2026-11-27');
+      dbService.incrementDailyOutreachCount('2026-11-27');
+      expect(dbService.getDailyOutreachCount('2026-11-27')).toBe(3);
+    });
+
+    it('should track daily outreach counts independently for different dates', () => {
+      dbService.incrementDailyOutreachCount('2026-11-26');
+      dbService.incrementDailyOutreachCount('2026-11-27');
+      dbService.incrementDailyOutreachCount('2026-11-27');
+
+      expect(dbService.getDailyOutreachCount('2026-11-26')).toBe(1);
+      expect(dbService.getDailyOutreachCount('2026-11-27')).toBe(2);
+      expect(dbService.getDailyOutreachCount('2026-11-28')).toBe(0);
     });
   });
 

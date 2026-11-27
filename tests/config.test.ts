@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import { ConfigSchema, loadConfigFromObject, loadConfig, substituteEnvVars } from '../src/config/index.js';
+import { LocalOutreachConfigSchema } from '../src/config/schema.js';
 
 describe('Configuration Schema & Loader', () => {
   const validRawConfig = {
@@ -111,6 +112,25 @@ describe('Configuration Schema & Loader', () => {
       expect(config.filtering.minBudget).toBe(100);
       expect(config.filtering.bannedKeywords).toEqual([]);
       expect(config.smtp).toBeUndefined();
+      expect(config.localOutreach).toEqual({
+        enabled: false,
+        cities: [],
+        categories: [
+          'clinic',
+          'dentist',
+          'lawyer',
+          'restaurant',
+          'contractor',
+          'plumber',
+          'electrician',
+          'salon',
+        ],
+        maxDailyEmails: 20,
+        searchRadiusKm: 15,
+        senderName: 'Freelance Web Specialist',
+        physicalAddress: 'Remote / Available Worldwide',
+        pollIntervalMs: 21600000,
+      });
     });
 
     it('should throw validation error when required fields are missing', () => {
@@ -158,6 +178,84 @@ describe('Configuration Schema & Loader', () => {
       const { smtp, ...withoutSmtp } = validRawConfig;
       const config = loadConfigFromObject(withoutSmtp);
       expect(config.smtp).toBeUndefined();
+    });
+
+    it('should validate and parse custom localOutreach configuration', () => {
+      const customConfig = {
+        ...validRawConfig,
+        localOutreach: {
+          enabled: true,
+          cities: ['Berlin', 'Munich'],
+          categories: ['dentist', 'clinic'],
+          maxDailyEmails: 50,
+          searchRadiusKm: 25,
+          senderName: 'Web Growth Agency',
+          physicalAddress: '123 Tech Blvd, Austin, TX',
+          pollIntervalMs: 3600000,
+        },
+      };
+
+      const config = loadConfigFromObject(customConfig);
+      expect(config.localOutreach.enabled).toBe(true);
+      expect(config.localOutreach.cities).toEqual(['Berlin', 'Munich']);
+      expect(config.localOutreach.categories).toEqual(['dentist', 'clinic']);
+      expect(config.localOutreach.maxDailyEmails).toBe(50);
+      expect(config.localOutreach.searchRadiusKm).toBe(25);
+      expect(config.localOutreach.senderName).toBe('Web Growth Agency');
+      expect(config.localOutreach.physicalAddress).toBe('123 Tech Blvd, Austin, TX');
+      expect(config.localOutreach.pollIntervalMs).toBe(3600000);
+    });
+
+    it('should support snake_case keys in local_outreach configuration', () => {
+      const snakeCaseConfig = {
+        ...validRawConfig,
+        local_outreach: {
+          enabled: true,
+          cities: ['Tokyo'],
+          categories: ['salon'],
+          max_daily_emails: 15,
+          search_radius_km: 10,
+          sender_name: 'Studio Design',
+          physical_address: 'Shibuya, Tokyo',
+          poll_interval_ms: 7200000,
+        },
+      };
+
+      const config = loadConfigFromObject(snakeCaseConfig);
+      expect(config.localOutreach.enabled).toBe(true);
+      expect(config.localOutreach.cities).toEqual(['Tokyo']);
+      expect(config.localOutreach.categories).toEqual(['salon']);
+      expect(config.localOutreach.maxDailyEmails).toBe(15);
+      expect(config.localOutreach.searchRadiusKm).toBe(10);
+      expect(config.localOutreach.senderName).toBe('Studio Design');
+      expect(config.localOutreach.physicalAddress).toBe('Shibuya, Tokyo');
+      expect(config.localOutreach.pollIntervalMs).toBe(7200000);
+    });
+
+    it('should throw validation error when localOutreach values are invalid', () => {
+      const invalidMaxDaily = {
+        ...validRawConfig,
+        localOutreach: {
+          maxDailyEmails: -1,
+        },
+      };
+      expect(() => loadConfigFromObject(invalidMaxDaily)).toThrow();
+
+      const invalidRadius = {
+        ...validRawConfig,
+        localOutreach: {
+          searchRadiusKm: -5,
+        },
+      };
+      expect(() => loadConfigFromObject(invalidRadius)).toThrow();
+
+      const invalidPollInterval = {
+        ...validRawConfig,
+        localOutreach: {
+          pollIntervalMs: 0,
+        },
+      };
+      expect(() => loadConfigFromObject(invalidPollInterval)).toThrow();
     });
   });
 

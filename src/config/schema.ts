@@ -51,6 +51,28 @@ export const SMTPConfigSchema = z.object({
 
 export type SMTPConfig = z.infer<typeof SMTPConfigSchema>;
 
+export const LocalOutreachConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  cities: z.array(z.string()).default([]),
+  categories: z.array(z.string()).default([
+    'clinic',
+    'dentist',
+    'lawyer',
+    'restaurant',
+    'contractor',
+    'plumber',
+    'electrician',
+    'salon',
+  ]),
+  maxDailyEmails: z.number().int().positive().default(20),
+  searchRadiusKm: z.number().positive().default(15),
+  senderName: z.string().default('Freelance Web Specialist'),
+  physicalAddress: z.string().default('Remote / Available Worldwide'),
+  pollIntervalMs: z.number().int().positive().default(21_600_000), // 6 hours
+});
+
+export type LocalOutreachConfig = z.infer<typeof LocalOutreachConfigSchema>;
+
 export const ConfigSchema = z.preprocess(
   (val) => normalizeKeys(val),
   z.object({
@@ -66,6 +88,7 @@ export const ConfigSchema = z.preprocess(
       bannedKeywords: [],
     }),
     smtp: SMTPConfigSchema.optional(),
+    localOutreach: LocalOutreachConfigSchema.default({}),
   })
 );
 

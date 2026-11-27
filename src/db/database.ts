@@ -12,13 +12,14 @@ import {
   OpportunityFilter,
   OpportunityWithEval,
   EvaluationStatus,
+  TrackType,
 } from '../types/index.js';
 
 interface RawOpportunityRow {
   id: string;
   sourceId: string;
   platform: string;
-  track: 'freelance' | 'job';
+  track: TrackType;
   title: string;
   company: string;
   description: string;
@@ -299,6 +300,29 @@ export class DatabaseService {
     });
 
     return transaction();
+  }
+
+  /**
+   * Retrieves the number of outreach emails sent on a specific date (YYYY-MM-DD).
+   */
+  public getDailyOutreachCount(date: string): number {
+    const row = this.db
+      .prepare('SELECT emails_sent FROM daily_outreach WHERE outreach_date = ?')
+      .get(date) as { emails_sent: number } | undefined;
+    return row ? row.emails_sent : 0;
+  }
+
+  /**
+   * Increments the daily outreach email counter for a specific date (YYYY-MM-DD).
+   */
+  public incrementDailyOutreachCount(date: string): void {
+    this.db
+      .prepare(`
+        INSERT INTO daily_outreach (outreach_date, emails_sent)
+        VALUES (?, 1)
+        ON CONFLICT(outreach_date) DO UPDATE SET emails_sent = emails_sent + 1
+      `)
+      .run(date);
   }
 
   /**
